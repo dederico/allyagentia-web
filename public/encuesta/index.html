@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#082b45" />
+    <meta name="description" content="Sondeo voluntario de AllyAgentia." />
+    <title>Encuesta · AllyAgentia</title>
+    <link rel="stylesheet" href="/encuesta/assets/encuesta.css" />
+    <script src="/encuesta/assets/encuesta.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Saltar al sondeo</a>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="AllyAgentia, página de inicio">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <span><b>ALLYAGENTIA</b><small>Tecnología que conecta oportunidades</small></span>
+      </a>
+      <span class="demo-pill"><i></i> Sondeo demostrativo</span>
+    </header>
+
+    <main id="contenido" class="layout">
+      <section class="survey-shell" aria-labelledby="survey-question">
+        <div class="intro">
+          <span class="eyebrow">Tu opinión cuenta</span>
+          <h1 id="survey-question">Cargando la pregunta…</h1>
+          <p>Participa de forma voluntaria. No solicitamos tu nombre, teléfono, ubicación ni cuentas sociales.</p>
+        </div>
+
+        <form id="survey-form" class="survey-form" hidden>
+          <fieldset>
+            <legend class="sr-only">Selecciona una opción</legend>
+            <div id="candidate-options" class="candidate-grid"></div>
+            <div id="secondary-options" class="secondary-grid"></div>
+          </fieldset>
+
+          <div class="submit-row">
+            <div class="privacy-note">
+              <span aria-hidden="true">◎</span>
+              <p><strong>Respuesta anónima y agregada.</strong> No podemos verificar una persona por voto y puede existir participación duplicada.</p>
+            </div>
+            <button id="submit-button" type="submit" disabled>Enviar mi respuesta <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+
+        <div id="loading-state" class="state-card" role="status">Preparando el sondeo…</div>
+        <div id="error-state" class="state-card state-error" role="alert" hidden>
+          <strong>No pudimos cargar el sondeo.</strong>
+          <span>Actualiza la página o intenta más tarde.</span>
+        </div>
+        <div id="success-state" class="state-card state-success" role="status" hidden tabindex="-1">
+          <span class="success-icon" aria-hidden="true">✓</span>
+          <div><strong>Gracias por participar.</strong><span>Tu selección se sumó al total general. No se guardó junto con tu fuente de visita.</span></div>
+        </div>
+      </section>
+
+      <aside class="method-card" aria-labelledby="method-title">
+        <span class="method-number">01</span>
+        <h2 id="method-title">Lo que debes saber</h2>
+        <dl>
+          <div><dt>Privacidad</dt><dd>Guardamos únicamente conteos generales, no respuestas individuales.</dd></div>
+          <div><dt>Representatividad</dt><dd>Es una muestra por autoselección; no representa estadísticamente a toda la población.</dd></div>
+          <div><dt>Origen del enlace</dt><dd>Cada URL de campaña permite contar visitas de Facebook, Instagram, TikTok, WhatsApp o X.</dd></div>
+        </dl>
+        <p class="method-foot">Las ilustraciones editoriales se usan sólo en esta demostración y reciben el mismo tratamiento visual.</p>
+      </aside>
+    </main>
+
+    <footer>
+      <strong>ALLYAGENTIA</strong>
+      <span>Sondeo voluntario · Datos agregados · Sin perfiles individuales</span>
+    </footer>
+  </body>
+</html>
