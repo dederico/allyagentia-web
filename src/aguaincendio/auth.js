@@ -9,4 +9,4 @@ function cookie(req) { return Object.fromEntries((req.headers.cookie||"").split(
 export function requireAdmin(config) { return (req,res,next)=>validSession(cookie(req),config.sessionSecret)?next():res.status(401).json({error:"No autorizado."}); }
 export function setCookie(res,config) { res.set("Set-Cookie",`${COOKIE}=${sessionToken(config.sessionSecret)}; Path=/api/aguaincendio/admin; HttpOnly; SameSite=Strict; Max-Age=28800${config.production?"; Secure":""}`); }
 export function clearCookie(res,config) { res.set("Set-Cookie",`${COOKIE}=; Path=/api/aguaincendio/admin; HttpOnly; SameSite=Strict; Max-Age=0${config.production?"; Secure":""}`); }
-export function trusted(req,config) { const origin=req.get("origin"); return !origin||origin===config.publicOrigin||origin===config.publicOrigin.replace("https://","https://www."); }
+export function trusted(req,config) { const origin=req.get("origin"); const requestOrigin=`${req.protocol}://${req.get("host")}`; return !origin||origin===requestOrigin||origin===config.publicOrigin||origin===config.publicOrigin.replace("https://","https://www."); }

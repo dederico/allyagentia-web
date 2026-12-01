@@ -10,16 +10,20 @@ export class AguaRobot {
   constructor({config,store,drive,video}) { this.config=config;this.store=store;this.drive=drive;this.video=video;this.running=null; }
   async sync() { if(this.running)return this.running; this.running=this.#sync().finally(()=>{this.running=null;}); return this.running; }
   async #sync() {
-    const root=await this.drive.list(this.config.driveRootFolderId); const rootLogo=root.find(isLogo)||null; const report={processed:[],unchanged:[],invalid:[],failed:[]}; const slugs=new Set();
+    const root=await this.drive.list(this.config.driveRootFolderId); const rootLogo=root.find(isLogo)||null; const report={processed:[],generated:[],unchanged:[],invalid:[],failed:[]}; const slugs=new Set();
     for(const folder of root.filter((item)=>item.mimeType===FOLDER)) try {
       const validation=validateFolder(folder,await this.drive.list(folder.id)); if(!validation.valid){report.invalid.push({folder:folder.name,reason:validation.reason});continue;}
       const campaign=validation.campaign; if(slugs.has(campaign.slug)){report.invalid.push({folder:folder.name,reason:"Otra carpeta produce la misma URL."});continue;} slugs.add(campaign.slug);
       const logo=campaign.logo||rootLogo; campaign.assetFingerprint=fingerprint(campaign,logo); const current=await this.store.getCampaign(campaign.slug);
-      if(current?.assetFingerprint===campaign.assetFingerprint){report.unchanged.push(campaign.slug);continue;}
+      if(current?.assetFingerprint===campaign.assetFingerprint){
+        if(current.videoStatus!=="ready"&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}
+        else report.unchanged.push(campaign.slug);
+        continue;
+      }
       for(const candidate of campaign.candidates) candidate.imageData=await this.drive.download(candidate.fileId);
       campaign.logoData=logo?await this.drive.download(logo.id):await fs.readFile(LOGO_PATH); campaign.logoMime=logo?.mimeType||"image/jpeg";
       const result=await this.store.upsertCampaign(campaign); report.processed.push(campaign.slug);
-      if(result.changed&&this.config.autoGenerateVideo&&this.config.geminiApiKey) await this.generate(campaign.slug);
+      if(result.changed&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}
     } catch(error) { report.failed.push({folder:folder.name,reason:error.message}); }
     return report;
   }

@@ -39,5 +39,17 @@ test("listener procesa cambios y genera video sólo una vez", async () => {
   ];},async download(id){return Buffer.from(`image-${id}`);}};
   const video={async generate({references,prompt}){generations+=1;assert.equal(references.length,3);assert.match(prompt,/Santiago/);return Buffer.from("video");}};
   const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video});
-  assert.deepEqual((await robot.sync()).processed,["santiago"]); assert.deepEqual((await robot.sync()).unchanged,["santiago"]); assert.equal(generations,1); assert.equal((await store.getVideo("santiago")).bytes.toString(),"video");
+  const first=await robot.sync(); assert.deepEqual(first.processed,["santiago"]); assert.deepEqual(first.generated,["santiago"]);
+  assert.deepEqual((await robot.sync()).unchanged,["santiago"]); assert.equal(generations,1); assert.equal((await store.getVideo("santiago")).bytes.toString(),"video");
+});
+
+test("listener reintenta un video fallido aunque las imágenes no cambien", async () => {
+  const store=new AguaMemoryStore(1); let attempts=0;
+  const drive={async list(id){return id==="root"?[{id:"city",name:"Monterrey",mimeType:"application/vnd.google-apps.folder"}]:[
+    {id:"a",name:"mike_flores.jpeg",mimeType:"image/jpeg",md5Checksum:"1"},{id:"b",name:"lorena_de_la_garza.jpg",mimeType:"image/jpeg",md5Checksum:"2"}
+  ];},async download(id){return Buffer.from(`image-${id}`);}};
+  const video={async generate(){attempts+=1;if(attempts===1)throw new Error("fallo temporal");return Buffer.from("video");}};
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video});
+  const failed=await robot.sync(); assert.equal(failed.failed.length,1); assert.equal((await store.getCampaign("monterrey")).videoStatus,"failed");
+  const retried=await robot.sync(); assert.deepEqual(retried.generated,["monterrey"]); assert.equal(attempts,2); assert.equal((await store.getCampaign("monterrey")).videoStatus,"ready");
 });

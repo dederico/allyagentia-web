@@ -29,7 +29,7 @@ if (config.aguaincendio.enabled) {
 
 function isAguaRequest(request) {
   const host = String(request.headers.host || "").split(":")[0].toLowerCase();
-  return host === "aguaincendio.mx" || host === "www.aguaincendio.mx";
+  return host === "aguaincendio.mx" || host === "www.aguaincendio.mx" || host === "allyagentia-web-app.onrender.com";
 }
 
 const server = http.createServer((request, response) => {
@@ -39,12 +39,18 @@ const server = http.createServer((request, response) => {
   const mode = store.kind === "postgres" ? "PostgreSQL" : "memoria (demo)";
   console.log(`AllyAgentia escuchando en :${config.port} · ${mode}`);
   if (aguaRobot && config.aguaincendio.driveApiKey) {
-    aguaRobot.sync().then((report) => console.log("AguaIncendio sincronizado", report)).catch((error) => console.error("AguaIncendio sync falló", error));
+    syncAguaIncendio();
   }
 });
 
+function syncAguaIncendio() {
+  return aguaRobot.sync()
+    .then((report) => console.log("AguaIncendio sincronizado", report))
+    .catch((error) => console.error("AguaIncendio sync falló", error));
+}
+
 if (aguaRobot && config.aguaincendio.driveApiKey) {
-  setInterval(() => aguaRobot.sync().catch((error) => console.error("AguaIncendio sync falló", error)), config.aguaincendio.syncIntervalMinutes * 60_000).unref();
+  setInterval(syncAguaIncendio, config.aguaincendio.syncIntervalMinutes * 60_000).unref();
 }
 
 async function shutdown(signal) {
