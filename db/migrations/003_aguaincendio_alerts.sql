@@ -1,0 +1,3 @@
+BEGIN;
+ALTER TABLE agua_campaigns ADD COLUMN IF NOT EXISTS video_alert_key TEXT;
+COMMIT;

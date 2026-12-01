@@ -7,7 +7,7 @@ import { PROMPT_VERSION, videoPrompt } from "./prompt.js";
 const LOGO_PATH = new URL("../../public/aguaincendio/logo.jpg", import.meta.url);
 function fingerprint(campaign,logo) { return crypto.createHash("sha256").update(`${PROMPT_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`).digest("hex"); }
 export class AguaRobot {
-  constructor({config,store,drive,video}) { this.config=config;this.store=store;this.drive=drive;this.video=video;this.running=null; }
+  constructor({config,store,drive,video,notifier=null}) { this.config=config;this.store=store;this.drive=drive;this.video=video;this.notifier=notifier;this.running=null; }
   async sync() { if(this.running)return this.running; this.running=this.#sync().finally(()=>{this.running=null;}); return this.running; }
   async #sync() {
     const root=await this.drive.list(this.config.driveRootFolderId); const rootLogo=root.find(isLogo)||null; const report={processed:[],generated:[],unchanged:[],invalid:[],failed:[]}; const slugs=new Set();
@@ -17,7 +17,7 @@ export class AguaRobot {
       const logo=campaign.logo||rootLogo; campaign.assetFingerprint=fingerprint(campaign,logo); const current=await this.store.getCampaign(campaign.slug);
       if(current?.assetFingerprint===campaign.assetFingerprint){
         if(current.videoStatus!=="ready"&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}
-        else report.unchanged.push(campaign.slug);
+        else { if(current.videoStatus==="ready"&&current.videoAlertKey)await this.#notifyRecovery(current); report.unchanged.push(campaign.slug); }
         continue;
       }
       for(const candidate of campaign.candidates) candidate.imageData=await this.drive.download(candidate.fileId);
@@ -27,5 +27,17 @@ export class AguaRobot {
     } catch(error) { report.failed.push({folder:folder.name,reason:error.message}); }
     return report;
   }
-  async generate(slug) { const assets=await this.store.generationAssets(slug); if(!assets)throw new Error("Campaña no encontrada."); await this.store.setVideoStatus(slug,"generating"); try { const bytes=await this.video.generate({prompt:videoPrompt(assets.campaign),references:assets.references}); await this.store.setVideo(slug,bytes); return {slug,status:"ready"}; } catch(error) { await this.store.setVideoStatus(slug,"failed",error.message.slice(0,1000)); throw error; } }
+  async generate(slug) { const assets=await this.store.generationAssets(slug); if(!assets)throw new Error("Campaña no encontrada."); await this.store.setVideoStatus(slug,"generating"); try { const bytes=await this.video.generate({prompt:videoPrompt(assets.campaign),references:assets.references}); await this.store.setVideo(slug,bytes); await this.#notifyRecovery(assets.campaign); return {slug,status:"ready"}; } catch(error) { await this.store.setVideoStatus(slug,"failed",error.message.slice(0,1000)); await this.#notifyFailure(assets.campaign,error); throw error; } }
+  async #notifyFailure(campaign,error) {
+    if(!this.notifier?.enabled)return;
+    const reason=String(error?.message||error).slice(0,1000); const key=crypto.createHash("sha256").update(`${campaign.assetFingerprint}|${reason}`).digest("hex");
+    const current=await this.store.getCampaign(campaign.slug); if(current?.videoAlertKey===key)return;
+    try { await this.notifier.videoFailed({slug:campaign.slug,cityName:campaign.cityName,reason,occurredAt:new Date().toISOString()}); await this.store.setVideoAlertKey(campaign.slug,key); }
+    catch(alertError){console.error("aguaincendio_alert_failed",{slug:campaign.slug,message:alertError.message});}
+  }
+  async #notifyRecovery(campaign) {
+    if(!this.notifier?.enabled||!campaign.videoAlertKey)return;
+    try { await this.notifier.videoRecovered({slug:campaign.slug,cityName:campaign.cityName,occurredAt:new Date().toISOString()}); await this.store.setVideoAlertKey(campaign.slug,null); }
+    catch(alertError){console.error("aguaincendio_recovery_alert_failed",{slug:campaign.slug,message:alertError.message});}
+  }
 }

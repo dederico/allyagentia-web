@@ -25,6 +25,26 @@ se guardan en PostgreSQL para sobrevivir reinicios del servicio gratuito sin con
 Service ni un disco persistente. El dominio no debe apuntarse a Render hasta conservar o migrar
 la portada actual de GoDaddy.
 
+### Alertas de video
+
+El robot puede enviar un correo cuando Gemini no logra generar un video y otro cuando el reintento
+automático lo deja listo. Un mismo error se notifica una sola vez, aunque el listener siga
+intentándolo cada cinco minutos. Configura estos secretos en el Web Service de Render:
+
+```text
+AGUAINCENDIO_ALERT_EMAIL_TO=destinatario@ejemplo.com
+AGUAINCENDIO_ALERT_EMAIL_FROM=AguaIncendio <cuenta-remitente@ejemplo.com>
+AGUAINCENDIO_SMTP_HOST=servidor-smtp
+AGUAINCENDIO_SMTP_PORT=465
+AGUAINCENDIO_SMTP_SECURE=true
+AGUAINCENDIO_SMTP_USER=cuenta-remitente@ejemplo.com
+AGUAINCENDIO_SMTP_PASSWORD=secreto
+```
+
+Para SMTP por el puerto 587 usa `AGUAINCENDIO_SMTP_SECURE=false`. El correo incluye ciudad,
+error, hora y enlaces a la campaña y al dashboard. Si falta cualquiera de los secretos esenciales,
+las alertas permanecen desactivadas y la generación de videos continúa normalmente.
+
 ## Enlaces por canal
 
 Cada TinyURL puede apuntar a una de estas direcciones:

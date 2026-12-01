@@ -15,10 +15,11 @@ function summary(campaign, candidates, trafficRows, threshold) {
 export class AguaMemoryStore {
   constructor(threshold = 20) { this.kind = "memory"; this.threshold = threshold; this.campaigns = new Map(); this.votes = new Map(); this.traffic = new Map(); }
   async getCampaign(slug) { const item = this.campaigns.get(slug); return item ? structuredClone({ ...item, logoData: undefined, videoData: undefined, candidates: item.candidates.map(({ imageData, ...candidate }) => candidate) }) : null; }
-  async upsertCampaign(campaign) { const prior = this.campaigns.get(campaign.slug); const changed = !prior || prior.assetFingerprint !== campaign.assetFingerprint; this.campaigns.set(campaign.slug, { ...campaign, videoStatus: changed ? "pending" : prior.videoStatus, videoData: changed ? null : prior.videoData, generationError: changed ? null : prior.generationError }); return { changed }; }
+  async upsertCampaign(campaign) { const prior = this.campaigns.get(campaign.slug); const changed = !prior || prior.assetFingerprint !== campaign.assetFingerprint; this.campaigns.set(campaign.slug, { ...campaign, videoStatus: changed ? "pending" : prior.videoStatus, videoData: changed ? null : prior.videoData, generationError: changed ? null : prior.generationError, videoAlertKey: prior?.videoAlertKey || null }); return { changed }; }
   async generationAssets(slug) { const item = this.campaigns.get(slug); return item ? { campaign: await this.getCampaign(slug), references: [...item.candidates.map((candidate) => ({ bytes: candidate.imageData, mimeType: candidate.mimeType })), { bytes: item.logoData, mimeType: item.logoMime }] } : null; }
   async setVideoStatus(slug, status, error = null) { const item = this.campaigns.get(slug); if (item) { item.videoStatus = status; item.generationError = error; } }
   async setVideo(slug, bytes) { const item = this.campaigns.get(slug); if (item) { item.videoStatus = "ready"; item.videoData = bytes; item.generationError = null; } }
+  async setVideoAlertKey(slug, key) { const item = this.campaigns.get(slug); if (item) item.videoAlertKey = key; }
   async getVideo(slug) { const item = this.campaigns.get(slug); return item?.videoData ? { bytes: item.videoData, mimeType: "video/mp4" } : null; }
   async getImage(slug, key) { const item = this.campaigns.get(slug)?.candidates.find((candidate) => candidate.key === key); return item ? { bytes: item.imageData, mimeType: item.mimeType } : null; }
   async incrementVote(slug, key) { if (!this.campaigns.get(slug)?.candidates.some((item) => item.key === key)) return false; const id = `${slug}|${key}`; this.votes.set(id, (this.votes.get(id) || 0) + 1); return true; }
@@ -31,10 +32,10 @@ export class AguaPostgresStore {
   constructor(config) { this.kind = "postgres"; this.threshold = config.aguaincendio.trafficThreshold; this.pool = new pg.Pool({ connectionString: config.databaseUrl, ssl: config.databaseSsl ? { rejectUnauthorized: false } : false, max: 4 }); }
   async check() { await this.pool.query("SELECT 1"); }
   async getCampaign(slug) {
-    const campaign = await this.pool.query("SELECT slug,city_name,drive_folder_id,asset_fingerprint,video_status,generation_error FROM agua_campaigns WHERE slug=$1 AND status='active'", [slug]);
+    const campaign = await this.pool.query("SELECT slug,city_name,drive_folder_id,asset_fingerprint,video_status,generation_error,video_alert_key FROM agua_campaigns WHERE slug=$1 AND status='active'", [slug]);
     if (!campaign.rowCount) return null;
     const candidates = await this.pool.query("SELECT candidate_key,display_name,source_file_id,source_filename,mime_type,display_order FROM agua_candidates WHERE campaign_slug=$1 ORDER BY display_order", [slug]);
-    const row = campaign.rows[0]; return { slug: row.slug, cityName: row.city_name, folderId: row.drive_folder_id, assetFingerprint: row.asset_fingerprint, videoStatus: row.video_status, generationError: row.generation_error,
+    const row = campaign.rows[0]; return { slug: row.slug, cityName: row.city_name, folderId: row.drive_folder_id, assetFingerprint: row.asset_fingerprint, videoStatus: row.video_status, generationError: row.generation_error, videoAlertKey: row.video_alert_key,
       videoPath: row.video_status === "ready" ? `/api/aguaincendio/campaigns/${row.slug}/video` : null,
       candidates: candidates.rows.map((item) => ({ key: item.candidate_key, name: item.display_name, fileId: item.source_file_id, sourceName: item.source_filename, mimeType: item.mime_type, order: item.display_order, imagePath: `/api/aguaincendio/campaigns/${row.slug}/images/${item.candidate_key}` })) };
   }
@@ -53,6 +54,7 @@ export class AguaPostgresStore {
   async generationAssets(slug) { const campaign = await this.getCampaign(slug); if (!campaign) return null; const result = await this.pool.query("SELECT image_data,mime_type FROM agua_candidates WHERE campaign_slug=$1 ORDER BY display_order", [slug]); const logo = await this.pool.query("SELECT logo_data,logo_mime FROM agua_campaigns WHERE slug=$1", [slug]); return { campaign, references: [...result.rows.map((row) => ({ bytes: row.image_data, mimeType: row.mime_type })), { bytes: logo.rows[0].logo_data, mimeType: logo.rows[0].logo_mime }] }; }
   async setVideoStatus(slug, status, error = null) { await this.pool.query("UPDATE agua_campaigns SET video_status=$2,generation_error=$3,updated_at=NOW() WHERE slug=$1", [slug,status,error]); }
   async setVideo(slug, bytes) { await this.pool.query("UPDATE agua_campaigns SET video_status='ready',video_data=$2,video_mime='video/mp4',generation_error=NULL,updated_at=NOW() WHERE slug=$1", [slug,bytes]); }
+  async setVideoAlertKey(slug, key) { await this.pool.query("UPDATE agua_campaigns SET video_alert_key=$2,updated_at=NOW() WHERE slug=$1", [slug,key]); }
   async getVideo(slug) { const result = await this.pool.query("SELECT video_data,video_mime FROM agua_campaigns WHERE slug=$1 AND status='active' AND video_status='ready'", [slug]); return result.rowCount ? { bytes: result.rows[0].video_data, mimeType: result.rows[0].video_mime } : null; }
   async getImage(slug,key) { const result = await this.pool.query("SELECT image_data,mime_type FROM agua_candidates WHERE campaign_slug=$1 AND candidate_key=$2", [slug,key]); return result.rowCount ? { bytes: result.rows[0].image_data, mimeType: result.rows[0].mime_type } : null; }
   async incrementVote(slug,key) { const result = await this.pool.query(`INSERT INTO agua_vote_totals(campaign_slug,candidate_key,count) SELECT campaign_slug,candidate_key,1 FROM agua_candidates WHERE campaign_slug=$1 AND candidate_key=$2 ON CONFLICT(campaign_slug,candidate_key) DO UPDATE SET count=agua_vote_totals.count+1 RETURNING count`, [slug,key]); return result.rowCount === 1; }

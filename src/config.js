@@ -25,7 +25,14 @@ export function loadConfig(env = process.env) {
       syncSecret: env.AGUAINCENDIO_SYNC_SECRET || "",
       syncIntervalMinutes: Number.parseInt(env.AGUAINCENDIO_SYNC_INTERVAL_MINUTES || "5", 10),
       autoGenerateVideo: env.AGUAINCENDIO_AUTO_GENERATE_VIDEO !== "false",
-      trafficThreshold: Number.parseInt(env.AGUAINCENDIO_TRAFFIC_THRESHOLD || "20", 10)
+      trafficThreshold: Number.parseInt(env.AGUAINCENDIO_TRAFFIC_THRESHOLD || "20", 10),
+      alertEmailTo: env.AGUAINCENDIO_ALERT_EMAIL_TO || "",
+      alertEmailFrom: env.AGUAINCENDIO_ALERT_EMAIL_FROM || "",
+      smtpHost: env.AGUAINCENDIO_SMTP_HOST || "",
+      smtpPort: Number.parseInt(env.AGUAINCENDIO_SMTP_PORT || "465", 10),
+      smtpSecure: env.AGUAINCENDIO_SMTP_SECURE !== "false",
+      smtpUser: env.AGUAINCENDIO_SMTP_USER || "",
+      smtpPassword: env.AGUAINCENDIO_SMTP_PASSWORD || ""
     }
   };
 }

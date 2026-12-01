@@ -73,3 +73,18 @@ test("listener reintenta un video fallido aunque las imágenes no cambien", asyn
   const failed=await robot.sync(); assert.equal(failed.failed.length,1); assert.equal((await store.getCampaign("monterrey")).videoStatus,"failed");
   const retried=await robot.sync(); assert.deepEqual(retried.generated,["monterrey"]); assert.equal(attempts,2); assert.equal((await store.getCampaign("monterrey")).videoStatus,"ready");
 });
+
+test("avisa una sola vez por el mismo fallo y confirma la recuperación", async () => {
+  const store=new AguaMemoryStore(1); let attempts=0; const failed=[]; const recovered=[];
+  const drive={async list(id){return id==="root"?[{id:"city",name:"Monterrey",mimeType:"application/vnd.google-apps.folder"}]:[
+    {id:"a",name:"mike_flores.jpeg",mimeType:"image/jpeg",md5Checksum:"1"},{id:"b",name:"lorena_de_la_garza.jpg",mimeType:"image/jpeg",md5Checksum:"2"}
+  ];},async download(id){return Buffer.from(`image-${id}`);}};
+  const video={async generate(){attempts+=1;if(attempts<3)throw new Error("Gemini sin capacidad");return Buffer.from("video");}};
+  const notifier={enabled:true,async videoFailed(event){failed.push(event);},async videoRecovered(event){recovered.push(event);}};
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video,notifier});
+  assert.equal((await robot.sync()).failed.length,1);
+  assert.equal((await robot.sync()).failed.length,1);
+  assert.deepEqual((await robot.sync()).generated,["monterrey"]);
+  assert.equal(failed.length,1); assert.equal(failed[0].cityName,"Monterrey"); assert.match(failed[0].reason,/Gemini sin capacidad/);
+  assert.equal(recovered.length,1); assert.equal(recovered[0].slug,"monterrey"); assert.equal((await store.getCampaign("monterrey")).videoAlertKey,null);
+});

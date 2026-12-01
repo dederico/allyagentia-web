@@ -23,6 +23,20 @@ services:
         generateValue: true
       - key: TRAFFIC_REPORT_THRESHOLD
         value: "20"
+      - key: AGUAINCENDIO_ALERT_EMAIL_TO
+        sync: false
+      - key: AGUAINCENDIO_ALERT_EMAIL_FROM
+        sync: false
+      - key: AGUAINCENDIO_SMTP_HOST
+        sync: false
+      - key: AGUAINCENDIO_SMTP_PORT
+        value: "465"
+      - key: AGUAINCENDIO_SMTP_SECURE
+        value: "true"
+      - key: AGUAINCENDIO_SMTP_USER
+        sync: false
+      - key: AGUAINCENDIO_SMTP_PASSWORD
+        sync: false
 
 databases:
   - name: allyagentia-surveys

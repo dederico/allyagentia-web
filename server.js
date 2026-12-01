@@ -8,6 +8,7 @@ import { DriveClient } from "./src/aguaincendio/drive.js";
 import { GeminiVideoClient } from "./src/aguaincendio/video.js";
 import { AguaRobot } from "./src/aguaincendio/robot.js";
 import { canonicalAguaUrl, hostname, isAguaAlias, isAguaHost } from "./src/aguaincendio/host-routing.js";
+import { EmailNotifier } from "./src/aguaincendio/notifier.js";
 
 const config = loadConfig();
 const store = await createStore(config);
@@ -23,7 +24,8 @@ if (config.aguaincendio.enabled) {
     config: aguaConfig,
     store: aguaStore,
     drive: new DriveClient(aguaConfig.driveApiKey),
-    video: new GeminiVideoClient({ apiKey: aguaConfig.geminiApiKey, model: aguaConfig.geminiModel })
+    video: new GeminiVideoClient({ apiKey: aguaConfig.geminiApiKey, model: aguaConfig.geminiModel }),
+    notifier: new EmailNotifier(aguaConfig)
   });
   aguaApp = createAguaApp({ config: aguaConfig, store: aguaStore, robot: aguaRobot });
 }
