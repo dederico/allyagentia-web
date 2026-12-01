@@ -1,0 +1,22 @@
+{
+  "name": "allyagentia-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sitio de AllyAgentia y portal de sondeos anónimos agregados.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "migrate": "node scripts/migrate.js",
+    "hash-password": "node scripts/hash-password.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3"
+  }
+}

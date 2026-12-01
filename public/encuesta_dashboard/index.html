@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#082b45" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Encuesta · Análisis | AllyAgentia</title>
+    <link rel="stylesheet" href="/encuesta_dashboard/dashboard.css" />
+    <script src="/encuesta_dashboard/dashboard.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Saltar al contenido</a>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="AllyAgentia, página de inicio"><span>A</span><b>ALLYAGENTIA</b></a>
+      <div class="top-actions">
+        <span class="private-pill">Panel privado</span>
+        <button id="logout-button" class="quiet-button" type="button" hidden>Cerrar sesión</button>
+      </div>
+    </header>
+
+    <main id="main">
+      <section id="login-view" class="login-view" aria-labelledby="login-title">
+        <form id="login-form" class="login-card">
+          <span class="lock" aria-hidden="true">◆</span>
+          <span class="eyebrow">Acceso administrativo</span>
+          <h1 id="login-title">Análisis de la encuesta</h1>
+          <p>Los resultados generales y el tráfico agregado se consultan por separado.</p>
+          <label for="password">Contraseña</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" minlength="12" required />
+          <button type="submit">Entrar al panel</button>
+          <p id="login-error" class="form-error" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <section id="dashboard-view" class="dashboard" hidden>
+        <div class="page-head">
+          <div>
+            <span class="eyebrow">Encuesta · Resumen general</span>
+            <h1>Análisis de información</h1>
+            <p>Resultados agregados sin respuestas individuales ni cruces con la fuente de tráfico.</p>
+          </div>
+          <span id="data-mode" class="data-mode"></span>
+        </div>
+
+        <section class="metrics" aria-label="Indicadores generales">
+          <article><span>Visitas totales</span><strong id="total-visits">—</strong><small>Contador independiente</small></article>
+          <article><span>Respuestas totales</span><strong id="total-responses">—</strong><small>Preferencias agregadas</small></article>
+          <article><span>Participación observada</span><strong id="response-rate">—</strong><small>No equivale a conversión por red</small></article>
+        </section>
+
+        <section class="data-grid">
+          <article class="panel panel-results">
+            <div class="panel-head">
+              <div><span class="section-number">01</span><h2>Resultados generales</h2></div>
+              <a class="download" href="/api/admin/export/results.csv">Descargar CSV</a>
+            </div>
+            <p class="panel-intro">Porcentaje sobre el total de respuestas. No contiene datos de tráfico.</p>
+            <div id="results-chart" class="bar-chart"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div><span class="section-number">02</span><h2>Tráfico por enlace</h2></div>
+              <a class="download" href="/api/admin/export/traffic.csv">Descargar CSV</a>
+            </div>
+            <p class="panel-intro">Visitas atribuidas a cada enlace de campaña. Este dato se mantiene separado de las respuestas.</p>
+            <div id="source-chart" class="bar-chart compact"></div>
+            <p id="threshold-note" class="threshold-note"></p>
+          </article>
+        </section>
+
+        <section class="panel trend-panel">
+          <div class="panel-head"><div><span class="section-number">03</span><h2>Tendencia diaria de visitas</h2></div></div>
+          <div id="daily-chart" class="daily-chart"></div>
+        </section>
+
+        <section class="methodology">
+          <div><span class="section-number">Nota metodológica</span><h2>Cómo interpretar estos datos</h2></div>
+          <ul>
+            <li>La participación es voluntaria y por autoselección; no es una muestra probabilística representativa.</li>
+            <li>Puede haber participación duplicada porque no se registra identidad y no se promete una persona por voto.</li>
+            <li>La atribución identifica el enlace usado; un reenvío entre canales puede cambiar el origen real de la visita.</li>
+            <li>No existe margen de error probabilístico aplicable a este sondeo.</li>
+          </ul>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>

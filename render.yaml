@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: allyagentia-web
+    runtime: node
+    plan: 0.5c-512mb
+    buildCommand: npm ci
+    preDeployCommand: npm run migrate
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PUBLIC_ORIGIN
+        value: https://allyagentia.com.mx
+      - key: DATABASE_URL
+        fromDatabase:
+          name: allyagentia-surveys
+          property: connectionString
+      - key: DATABASE_SSL
+        value: "true"
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: TRAFFIC_REPORT_THRESHOLD
+        value: "20"
+
+databases:
+  - name: allyagentia-surveys
+    plan: 0.1c-256mb
+    databaseName: allyagentia
+    user: allyagentia
