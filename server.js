@@ -7,6 +7,7 @@ import { createAguaStore } from "./src/aguaincendio/store.js";
 import { DriveClient } from "./src/aguaincendio/drive.js";
 import { GeminiVideoClient } from "./src/aguaincendio/video.js";
 import { AguaRobot } from "./src/aguaincendio/robot.js";
+import { canonicalAguaUrl, hostname, isAguaAlias, isAguaHost } from "./src/aguaincendio/host-routing.js";
 
 const config = loadConfig();
 const store = await createStore(config);
@@ -27,13 +28,13 @@ if (config.aguaincendio.enabled) {
   aguaApp = createAguaApp({ config: aguaConfig, store: aguaStore, robot: aguaRobot });
 }
 
-function isAguaRequest(request) {
-  const host = String(request.headers.host || "").split(":")[0].toLowerCase();
-  return host === "aguaincendio.mx" || host === "www.aguaincendio.mx" || host === "allyagentia-web-app.onrender.com";
-}
-
 const server = http.createServer((request, response) => {
-  if (aguaApp && isAguaRequest(request)) return aguaApp(request, response);
+  const host = hostname(request);
+  if (aguaApp && isAguaAlias(host)) {
+    response.writeHead(308, { Location: canonicalAguaUrl(request) });
+    return response.end();
+  }
+  if (aguaApp && isAguaHost(host)) return aguaApp(request, response);
   return app(request, response);
 }).listen(config.port, () => {
   const mode = store.kind === "postgres" ? "PostgreSQL" : "memoria (demo)";

@@ -3,11 +3,17 @@ import helmet from "helmet";
 import { clearCookie, requireAdmin, setCookie, trusted, verifyPassword } from "./auth.js";
 import { slugify } from "./naming.js";
 import { campaignPage, dashboardPage } from "./templates.js";
+import { blogPage, blogPostPage, contactPage, homePage } from "./site-templates.js";
 import { globalRateLimit } from "../rate-limit.js";
 const SOURCES=new Set(["facebook","instagram","x","tiktok","whatsapp","direct","unknown"]);
 function exact(body,keys){if(!body||typeof body!=="object"||Array.isArray(body))return false;const actual=Object.keys(body).sort(),expected=[...keys].sort();return actual.length===expected.length&&actual.every((key,index)=>key===expected[index]);}
-export function createAguaApp({config,store,robot}) { const app=express(); app.set("trust proxy",1); app.use(helmet({contentSecurityPolicy:{directives:{imgSrc:["'self'","data:"],mediaSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"]}}})); app.use(express.json({limit:"16kb"})); app.use("/aguaincendio",express.static(new URL("../../public/aguaincendio",import.meta.url).pathname,{maxAge:"1h"}));
+export function createAguaApp({config,store,robot}) { const app=express(); app.set("trust proxy",1); app.use(helmet({contentSecurityPolicy:{directives:{imgSrc:["'self'","data:","https://img1.wsimg.com","https://i.vimeocdn.com"],frameSrc:["'self'","https://player.vimeo.com"],fontSrc:["'self'","https://fonts.gstatic.com"],mediaSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'","https://fonts.googleapis.com"]}}})); app.use(express.json({limit:"16kb"})); app.use("/aguaincendio",express.static(new URL("../../public/aguaincendio",import.meta.url).pathname,{maxAge:"1h"}));
   app.get("/health",(_req,res)=>res.json({ok:true,product:"aguaincendio",storage:store.kind}));
+  app.get("/",(_req,res)=>res.type("html").send(homePage()));
+  app.get(["/contactanos","/cont%C3%A1ctanos","/contáctanos"],(_req,res)=>res.type("html").send(contactPage()));
+  app.get("/blog",(_req,res)=>res.type("html").send(blogPage()));
+  app.get("/blog/f/:slug",(req,res,next)=>{const page=blogPostPage(req.params.slug);if(!page)return next();res.type("html").send(page);});
+  app.get(["/m/login","/m/reset","/m/create","/m/create-account","/ola/services/hablemos-de-lo-que-necesitas"],(_req,res)=>res.redirect(302,"/cont%C3%A1ctanos"));
   app.get("/api/aguaincendio/campaigns/:slug/images/:key",async(req,res)=>{const media=await store.getImage(slugify(req.params.slug),slugify(req.params.key));if(!media)return res.sendStatus(404);res.type(media.mimeType).set("Cache-Control","public,max-age=3600").send(media.bytes);});
   app.get("/api/aguaincendio/campaigns/:slug/video",async(req,res)=>{const media=await store.getVideo(slugify(req.params.slug));if(!media)return res.sendStatus(404);res.type(media.mimeType).set("Cache-Control","public,max-age=3600").send(media.bytes);});
   app.post("/api/aguaincendio/campaigns/:slug/traffic",globalRateLimit({capacity:300,windowMs:60_000}),async(req,res)=>{if(!exact(req.body,["source"])||!SOURCES.has(String(req.body.source).toLowerCase()))return res.status(400).json({error:"Fuente inválida."});const source=String(req.body.source).toLowerCase();const ok=await store.incrementTraffic(slugify(req.params.slug),source,new Date().toISOString().slice(0,10));res.status(ok?204:404).end();});

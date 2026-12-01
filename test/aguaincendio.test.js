@@ -6,6 +6,7 @@ import { createAguaApp } from "../src/aguaincendio/app.js";
 import { AguaMemoryStore } from "../src/aguaincendio/store.js";
 import { validateFolder } from "../src/aguaincendio/naming.js";
 import { AguaRobot } from "../src/aguaincendio/robot.js";
+import { canonicalAguaUrl, isAguaAlias, isAguaHost } from "../src/aguaincendio/host-routing.js";
 
 function passwordHash(password) { const salt="0123456789abcdef0123456789abcdef"; return `scrypt$${salt}$${crypto.scryptSync(password,salt,64).toString("hex")}`; }
 
@@ -30,6 +31,25 @@ test("rutas AguaIncendio registran votos agregados y protegen dashboard", async 
   assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/santiago/votes`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({candidateKey:"juan-perez"})})).status,201);
   const login=await fetch(`${origin}/api/aguaincendio/admin/login`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({password})}); assert.equal(login.status,200); const cookie=login.headers.get("set-cookie").split(";")[0];
   const response=await fetch(`${origin}/api/aguaincendio/admin/santiago/summary`,{headers:{cookie}}); const data=await response.json(); assert.equal(data.totalVotes,1);assert.equal(data.totalVisits,1);
+});
+
+test("conserva portada, contacto, blog y artículos de AguaIncendio", async (context) => {
+  const store=new AguaMemoryStore(1); const config={production:false,publicOrigin:"http://127.0.0.1",adminPasswordHash:"",sessionSecret:"",syncSecret:"",autoGenerateVideo:false};
+  const app=createAguaApp({config,store,robot:{async sync(){return{};}}}); const server=app.listen(0,"127.0.0.1"); context.after(()=>server.close()); await once(server,"listening"); const origin=`http://127.0.0.1:${server.address().port}`;
+  const home=await fetch(`${origin}/`); assert.equal(home.status,200); assert.match(await home.text(),/Convertimos datos, territorio y narrativa/);
+  const contact=await fetch(`${origin}/cont%C3%A1ctanos`); assert.equal(contact.status,200); assert.match(await contact.text(),/alfonso\.robledo@aguaincendio\.mx/);
+  const blog=await fetch(`${origin}/blog`); assert.equal(blog.status,200); assert.match(await blog.text(),/estructura territorial existe realmente/i);
+  const article=await fetch(`${origin}/blog/f/${encodeURIComponent("¿cómo-saber-si-tu-encuesta-sirve")}`); assert.equal(article.status,200); assert.match(await article.text(),/No todas las encuestas/);
+  const booking=await fetch(`${origin}/ola/services/hablemos-de-lo-que-necesitas`,{redirect:"manual"}); assert.equal(booking.status,302); assert.equal(booking.headers.get("location"),"/cont%C3%A1ctanos");
+});
+
+test("enruta los dominios de AguaIncendio y conserva la ruta de campaña", () => {
+  assert.equal(isAguaHost("aguaincendio.mx"), true);
+  assert.equal(isAguaHost("www.aguaincendio.com.mx"), true);
+  assert.equal(isAguaHost("allyagentia.com.mx"), false);
+  assert.equal(isAguaAlias("aguaincendio.com"), true);
+  assert.equal(isAguaAlias("aguaincendio.mx"), false);
+  assert.equal(canonicalAguaUrl({ url: "/monterrey?src=facebook" }), "https://aguaincendio.mx/monterrey?src=facebook");
 });
 
 test("listener procesa cambios y genera video sólo una vez", async () => {
