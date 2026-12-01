@@ -12,6 +12,20 @@ export function loadConfig(env = process.env) {
     adminPasswordHash: env.ADMIN_PASSWORD_HASH || "",
     sessionSecret: env.SESSION_SECRET || "",
     sessionHours: Number.isFinite(sessionHours) && sessionHours > 0 ? sessionHours : 8,
-    trafficThreshold: Number.isFinite(threshold) && threshold > 0 ? threshold : 20
+    trafficThreshold: Number.isFinite(threshold) && threshold > 0 ? threshold : 20,
+    aguaincendio: {
+      enabled: env.AGUAINCENDIO_ENABLED === "true",
+      publicOrigin: env.AGUAINCENDIO_PUBLIC_ORIGIN || "https://aguaincendio.mx",
+      driveRootFolderId: env.AGUAINCENDIO_DRIVE_ROOT_FOLDER_ID || "1FZANqRL06drxCPE09V_yfYRsp93NEQ_T",
+      driveApiKey: env.AGUAINCENDIO_DRIVE_API_KEY || "",
+      geminiApiKey: env.AGUAINCENDIO_GEMINI_API_KEY || "",
+      geminiModel: env.AGUAINCENDIO_GEMINI_MODEL || "gemini-omni-1.2-flash",
+      adminPasswordHash: env.AGUAINCENDIO_ADMIN_PASSWORD_HASH || "",
+      sessionSecret: env.AGUAINCENDIO_SESSION_SECRET || "",
+      syncSecret: env.AGUAINCENDIO_SYNC_SECRET || "",
+      syncIntervalMinutes: Number.parseInt(env.AGUAINCENDIO_SYNC_INTERVAL_MINUTES || "5", 10),
+      autoGenerateVideo: env.AGUAINCENDIO_AUTO_GENERATE_VIDEO !== "false",
+      trafficThreshold: Number.parseInt(env.AGUAINCENDIO_TRAFFIC_THRESHOLD || "20", 10)
+    }
   };
 }

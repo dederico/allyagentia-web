@@ -1,0 +1,27 @@
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import { FOLDER } from "./drive.js";
+import { isLogo, validateFolder } from "./naming.js";
+import { PROMPT_VERSION, videoPrompt } from "./prompt.js";
+
+const LOGO_PATH = new URL("../../public/aguaincendio/logo.jpg", import.meta.url);
+function fingerprint(campaign,logo) { return crypto.createHash("sha256").update(`${PROMPT_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`).digest("hex"); }
+export class AguaRobot {
+  constructor({config,store,drive,video}) { this.config=config;this.store=store;this.drive=drive;this.video=video;this.running=null; }
+  async sync() { if(this.running)return this.running; this.running=this.#sync().finally(()=>{this.running=null;}); return this.running; }
+  async #sync() {
+    const root=await this.drive.list(this.config.driveRootFolderId); const rootLogo=root.find(isLogo)||null; const report={processed:[],unchanged:[],invalid:[],failed:[]}; const slugs=new Set();
+    for(const folder of root.filter((item)=>item.mimeType===FOLDER)) try {
+      const validation=validateFolder(folder,await this.drive.list(folder.id)); if(!validation.valid){report.invalid.push({folder:folder.name,reason:validation.reason});continue;}
+      const campaign=validation.campaign; if(slugs.has(campaign.slug)){report.invalid.push({folder:folder.name,reason:"Otra carpeta produce la misma URL."});continue;} slugs.add(campaign.slug);
+      const logo=campaign.logo||rootLogo; campaign.assetFingerprint=fingerprint(campaign,logo); const current=await this.store.getCampaign(campaign.slug);
+      if(current?.assetFingerprint===campaign.assetFingerprint){report.unchanged.push(campaign.slug);continue;}
+      for(const candidate of campaign.candidates) candidate.imageData=await this.drive.download(candidate.fileId);
+      campaign.logoData=logo?await this.drive.download(logo.id):await fs.readFile(LOGO_PATH); campaign.logoMime=logo?.mimeType||"image/jpeg";
+      const result=await this.store.upsertCampaign(campaign); report.processed.push(campaign.slug);
+      if(result.changed&&this.config.autoGenerateVideo&&this.config.geminiApiKey) await this.generate(campaign.slug);
+    } catch(error) { report.failed.push({folder:folder.name,reason:error.message}); }
+    return report;
+  }
+  async generate(slug) { const assets=await this.store.generationAssets(slug); if(!assets)throw new Error("Campaña no encontrada."); await this.store.setVideoStatus(slug,"generating"); try { const bytes=await this.video.generate({prompt:videoPrompt(assets.campaign),references:assets.references}); await this.store.setVideo(slug,bytes); return {slug,status:"ready"}; } catch(error) { await this.store.setVideoStatus(slug,"failed",error.message.slice(0,1000)); throw error; } }
+}

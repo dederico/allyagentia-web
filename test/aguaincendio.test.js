@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { once } from "node:events";
+import { test } from "node:test";
+import { createAguaApp } from "../src/aguaincendio/app.js";
+import { AguaMemoryStore } from "../src/aguaincendio/store.js";
+import { validateFolder } from "../src/aguaincendio/naming.js";
+import { AguaRobot } from "../src/aguaincendio/robot.js";
+
+function passwordHash(password) { const salt="0123456789abcdef0123456789abcdef"; return `scrypt$${salt}$${crypto.scryptSync(password,salt,64).toString("hex")}`; }
+
+test("convierte una carpeta de Drive en campaña", () => {
+  const result=validateFolder({id:"city",name:"Santiago"},[
+    {id:"a",name:"juan_perez.jpg",mimeType:"image/jpeg"},
+    {id:"b",name:"pedro_fernandez.png",mimeType:"image/png"},
+    {id:"logo",name:"logo.jpg",mimeType:"image/jpeg"}
+  ]);
+  assert.equal(result.valid,true); assert.equal(result.campaign.slug,"santiago"); assert.deepEqual(result.campaign.candidates.map((item)=>item.name),["Juan Perez","Pedro Fernandez"]);
+});
+
+test("rutas AguaIncendio registran votos agregados y protegen dashboard", async (context) => {
+  const store=new AguaMemoryStore(1); await store.upsertCampaign({slug:"santiago",cityName:"Santiago",folderId:"city",assetFingerprint:"one",logoData:Buffer.from("logo"),logoMime:"image/jpeg",candidates:[
+    {key:"juan-perez",name:"Juan Perez",fileId:"a",sourceName:"juan.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
+    {key:"pedro-fernandez",name:"Pedro Fernandez",fileId:"b",sourceName:"pedro.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
+  ]});
+  const password="secreta"; const config={production:false,publicOrigin:"http://127.0.0.1",adminPasswordHash:passwordHash(password),sessionSecret:"session-secret",syncSecret:"sync",autoGenerateVideo:false};
+  const app=createAguaApp({config,store,robot:{async sync(){return{processed:[]};},async generate(){return{status:"ready"};}}}); const server=app.listen(0,"127.0.0.1"); context.after(()=>server.close()); await once(server,"listening"); const origin=`http://127.0.0.1:${server.address().port}`;config.publicOrigin=origin;
+  assert.equal((await fetch(`${origin}/santiago`)).status,200);
+  assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/santiago/traffic`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({source:"facebook"})})).status,204);
+  assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/santiago/votes`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({candidateKey:"juan-perez"})})).status,201);
+  const login=await fetch(`${origin}/api/aguaincendio/admin/login`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({password})}); assert.equal(login.status,200); const cookie=login.headers.get("set-cookie").split(";")[0];
+  const response=await fetch(`${origin}/api/aguaincendio/admin/santiago/summary`,{headers:{cookie}}); const data=await response.json(); assert.equal(data.totalVotes,1);assert.equal(data.totalVisits,1);
+});
+
+test("listener procesa cambios y genera video sólo una vez", async () => {
+  const store=new AguaMemoryStore(1); let generations=0;
+  const drive={async list(id){return id==="root"?[{id:"city",name:"Santiago",mimeType:"application/vnd.google-apps.folder"}]:[
+    {id:"a",name:"juan_perez.jpg",mimeType:"image/jpeg",md5Checksum:"1"},{id:"b",name:"pedro_fernandez.png",mimeType:"image/png",md5Checksum:"2"}
+  ];},async download(id){return Buffer.from(`image-${id}`);}};
+  const video={async generate({references,prompt}){generations+=1;assert.equal(references.length,3);assert.match(prompt,/Santiago/);return Buffer.from("video");}};
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video});
+  assert.deepEqual((await robot.sync()).processed,["santiago"]); assert.deepEqual((await robot.sync()).unchanged,["santiago"]); assert.equal(generations,1); assert.equal((await store.getVideo("santiago")).bytes.toString(),"video");
+});

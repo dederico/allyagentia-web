@@ -13,6 +13,18 @@ el servicio Node/Express la sirve junto con:
 El tráfico y las preferencias se almacenan en tablas separadas, sin respuestas individuales ni
 llaves de unión. Las URLs de campaña atribuyen visitas al enlace usado.
 
+## AguaIncendio en el mismo servicio
+
+El mismo proceso puede responder a `aguaincendio.mx` sin exponer esas rutas en AllyAgentia. Al
+activar `AGUAINCENDIO_ENABLED=true`, cada subcarpeta pública de la carpeta Drive configurada crea
+una campaña dinámica: `Santiago/juan_perez.jpg` y `Santiago/pedro_fernandez.png` producen
+`https://aguaincendio.mx/santiago` y `https://aguaincendio.mx/santiago_dashboard`.
+
+Las tablas, cookies y variables de AguaIncendio usan su propio prefijo. Las fotografías y videos
+se guardan en PostgreSQL para sobrevivir reinicios del servicio gratuito sin contratar otro Web
+Service ni un disco persistente. El dominio no debe apuntarse a Render hasta conservar o migrar
+la portada actual de GoDaddy.
+
 ## Enlaces por canal
 
 Cada TinyURL puede apuntar a una de estas direcciones:
