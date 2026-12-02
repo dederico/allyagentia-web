@@ -3,7 +3,7 @@ export function videoPrompt(campaign) {
   const candidates = campaign.candidates;
   const names = candidates.map((candidate, index) => `reference image ${index + 1}: ${candidate.name}`).join("; ");
   const composition = candidates.length === 3
-    ? "Arrange the three people in a balanced left, center, and right composition. Separate them with subtle metallic VS graphics while giving every person exactly equal size, lighting, camera attention, and visual prominence."
+    ? "Arrange the three people in a balanced left, center, and right composition. Place one single large metallic VS symbol behind the three-person composition. Show the letters VS exactly once; do not duplicate or repeat the symbol, and do not place separate VS graphics between people. Give every person exactly equal size, lighting, camera attention, and visual prominence."
     : "Position the first person on the left and the second person on the right, separated by a large metallic VS symbol, with equal size, lighting, camera attention, and visual prominence.";
   const logoReference = candidates.length + 1;
   return `Create a 10-second cinematic sports-style versus introduction for a neutral public opinion survey in ${campaign.cityName}, featuring the ${candidates.length} adults in the first ${candidates.length} reference images (${names}).

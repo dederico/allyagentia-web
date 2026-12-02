@@ -20,6 +20,7 @@ test("convierte una carpeta de Drive en campaña", () => {
   ]);
   assert.equal(result.valid,true); assert.equal(result.campaign.slug,"santiago"); assert.deepEqual(result.campaign.candidates.map((item)=>item.name),["Juan Perez","Pedro Fernandez","Sofia Martinez"]);
   assert.match(videoPrompt(result.campaign),/reference image 4 only as the AguaIncendio brand logo/);
+  assert.match(videoPrompt(result.campaign),/Show the letters VS exactly once/);
 });
 
 test("rutas AguaIncendio registran votos agregados y protegen dashboard", async (context) => {
