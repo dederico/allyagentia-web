@@ -2,12 +2,16 @@ export const PROMPT_VERSION = "versus-no-names-final-cta-v3-2026-12-02";
 
 export function videoPrompt(campaign) {
   const candidateCount = campaign.candidates.length;
-  const composition = candidateCount === 3
-    ? "Arrange the three adults in a balanced left, center, and right composition. Place one single large metallic VS symbol behind the three-person composition. Show the letters VS exactly once; do not duplicate or repeat the symbol, and do not place separate VS graphics between people. Give every person exactly equal size, lighting, camera attention, and visual prominence."
-    : "Position the first adult on the left and the second adult on the right, separated by a large metallic VS symbol, with equal size, lighting, camera attention, and visual prominence.";
+  const compositions = {
+    2: "Position the first adult on the left and the second adult on the right, separated by a large metallic VS symbol, with equal size, lighting, camera attention, and visual prominence.",
+    3: "Arrange the three adults in a balanced left, center, and right composition. Place one single large metallic VS symbol behind the three-person composition. Show the letters VS exactly once; do not duplicate or repeat the symbol, and do not place separate VS graphics between people. Give every person exactly equal size, lighting, camera attention, and visual prominence.",
+    4: "Arrange the four adults in a balanced two-by-two composition designed for the vertical frame: two in the upper half and two in the lower half. Place one single large metallic VS symbol at the center behind the four-person composition. Show the letters VS exactly once; do not duplicate or repeat the symbol, and do not place separate VS graphics between people. Give all four people exactly equal size, lighting, screen time, camera attention, and visual prominence."
+  };
+  const composition = compositions[candidateCount];
+  if (!composition) throw new Error("El video requiere entre dos y cuatro personas.");
   const logoReference = candidateCount + 1;
 
-  return `Create a 10-second cinematic sports-style versus introduction featuring the ${candidateCount} adults shown in the first ${candidateCount} reference images.
+  return `Follow this fixed AguaIncendio visual master template consistently. Create a 10-second cinematic sports-style versus introduction featuring the ${candidateCount} adults shown in the first ${candidateCount} reference images. Preserve the same pacing, dramatic arena look, transition language, sound design, logo treatment, typography, color palette, and final call-to-action structure for every video made from this template.
 
 Do not display, infer, mention, pronounce, or add any person's name. Keep each person's original facial features, identity, skin tone, hairstyle, clothing cues, and overall appearance unchanged. Do not merge, swap, beautify, age, or caricature any face. ${composition}
 

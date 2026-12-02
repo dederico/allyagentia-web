@@ -21,6 +21,20 @@ test("convierte una carpeta de Drive en campaña", () => {
   assert.equal(result.valid,true); assert.equal(result.campaign.slug,"santiago"); assert.deepEqual(result.campaign.candidates.map((item)=>item.name),["Juan Perez","Pedro Fernandez","Sofia Martinez"]);
 });
 
+test("acepta campañas de cuatro personas", () => {
+  const result=validateFolder({id:"city",name:"Saltillo"},[
+    {id:"a",name:"01_ana.jpg",mimeType:"image/jpeg"},
+    {id:"b",name:"02_beto.png",mimeType:"image/png"},
+    {id:"c",name:"03_carla.webp",mimeType:"image/webp"},
+    {id:"d",name:"04_diego.jpg",mimeType:"image/jpeg"}
+  ]);
+  assert.equal(result.valid,true);
+  assert.equal(result.campaign.candidates.length,4);
+  const prompt=videoPrompt(result.campaign);
+  assert.match(prompt,/balanced two-by-two composition/);
+  assert.match(prompt,/one single large metallic VS symbol/);
+});
+
 test("el prompt de Gemini no comparte nombres de personas", () => {
   const campaign={cityName:"Gobernatura",candidates:[
     {name:"Nombre Privado Uno"},
@@ -45,9 +59,10 @@ test("rutas AguaIncendio registran votos agregados y protegen dashboard", async 
   await store.setVideo("santiago",Buffer.from("video"));
   const password="secreta"; const config={production:false,publicOrigin:"http://127.0.0.1",adminPasswordHash:passwordHash(password),sessionSecret:"session-secret",syncSecret:"sync",autoGenerateVideo:false};
   const app=createAguaApp({config,store,robot:{async sync(){return{processed:[]};},async generate(){return{status:"ready"};}}}); const server=app.listen(0,"127.0.0.1"); context.after(()=>server.close()); await once(server,"listening"); const origin=`http://127.0.0.1:${server.address().port}`;config.publicOrigin=origin;
-  const page=await fetch(`${origin}/santiago`); assert.equal(page.status,200); const html=await page.text(); assert.match(html,/poster="\/aguaincendio\/logo\.jpg"/); assert.equal((html.match(/data-key=/g)||[]).length,3);
+  const page=await fetch(`${origin}/santiago`); assert.equal(page.status,200); const voterCookie=page.headers.get("set-cookie").split(";")[0]; const html=await page.text(); assert.match(html,/poster="\/aguaincendio\/logo\.jpg"/); assert.doesNotMatch(html,/video-names/); assert.equal((html.match(/data-key=/g)||[]).length,3);
   assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/santiago/traffic`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({source:"facebook"})})).status,204);
-  assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/santiago/votes`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({candidateKey:"juan-perez"})})).status,201);
+  assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/santiago/votes`,{method:"POST",headers:{"content-type":"application/json",origin,cookie:voterCookie},body:JSON.stringify({candidateKey:"juan-perez"})})).status,201);
+  const duplicate=await fetch(`${origin}/api/aguaincendio/campaigns/santiago/votes`,{method:"POST",headers:{"content-type":"application/json",origin,cookie:voterCookie},body:JSON.stringify({candidateKey:"pedro-fernandez"})}); assert.equal(duplicate.status,409); assert.equal((await duplicate.json()).code,"already_voted");
   const publicResponse=await fetch(`${origin}/api/aguaincendio/campaigns/santiago/results`); assert.equal(publicResponse.status,200); const publicData=await publicResponse.json(); assert.equal(publicData.totalVotes,1); assert.equal(publicData.candidates.length,3); assert.equal("totalVisits" in publicData,false); assert.equal("trafficBySource" in publicData,false);
   const login=await fetch(`${origin}/api/aguaincendio/admin/login`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({password})}); assert.equal(login.status,200); const cookie=login.headers.get("set-cookie").split(";")[0];
   const response=await fetch(`${origin}/api/aguaincendio/admin/santiago/summary`,{headers:{cookie}}); const data=await response.json(); assert.equal(data.totalVotes,1);assert.equal(data.totalVisits,1);
@@ -91,7 +106,7 @@ test("listener detecta archivos renombrados y conserva sus votos", async () => {
     {id:"a",name:"Félix Arratia.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"Héctor García.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"Mariana Rodríguez.png",mimeType:"image/png",md5Checksum:"3"}
   ]:[{id:"a",name:"felix.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"hector.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"mariana.png",mimeType:"image/png",md5Checksum:"3"}];},async download(id){return Buffer.from(`image-${id}`);}};
   const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:false},store,drive,video:null});
-  assert.deepEqual((await robot.sync()).processed,["gobernatura"]); await store.setVideo("gobernatura",Buffer.from("previous-video")); assert.equal(await store.incrementVote("gobernatura","mariana"),true);
+  assert.deepEqual((await robot.sync()).processed,["gobernatura"]); await store.setVideo("gobernatura",Buffer.from("previous-video")); assert.equal(await store.incrementVote("gobernatura","mariana","voter-one"),"recorded");
   corrected=true; assert.deepEqual((await robot.sync()).processed,["gobernatura"]);
   const campaign=await store.getCampaign("gobernatura"); assert.deepEqual(campaign.candidates.map((item)=>item.name),["Félix Arratia","Héctor García","Mariana Rodríguez"]);
   assert.equal(campaign.videoStatus,"pending"); assert.equal(campaign.hasVideo,true); assert.equal((await store.getVideo("gobernatura")).bytes.toString(),"previous-video");

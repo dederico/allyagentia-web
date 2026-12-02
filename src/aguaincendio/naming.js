@@ -16,7 +16,7 @@ export function validateFolder(folder, files) {
   const slug = slugify(folder.name);
   const images = files.filter((file) => IMAGES.has(file.mimeType) && !isLogo(file)).sort((a, b) => a.name.localeCompare(b.name, "es"));
   if (!slug) return { valid: false, reason: "El nombre no produce una URL válida." };
-  if (images.length < 2 || images.length > 3) return { valid: false, reason: `Se esperaban 2 o 3 imágenes y se encontraron ${images.length}.` };
+  if (images.length < 2 || images.length > 4) return { valid: false, reason: `Se esperaban entre 2 y 4 imágenes y se encontraron ${images.length}.` };
   const keys = images.map((file) => slugify(path.parse(file.name).name));
   if (keys.some((key) => !key) || new Set(keys).size !== keys.length) return { valid: false, reason: "Los archivos deben producir nombres distintos." };
   return { valid: true, campaign: { slug, cityName: folder.name.trim(), folderId: folder.id, logo: files.find(isLogo) || null,
