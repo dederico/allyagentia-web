@@ -1,14 +1,19 @@
 import pg from "pg";
 
-function summary(campaign, candidates, trafficRows, threshold) {
+function publicResults(campaign, candidates) {
   const totalVotes = candidates.reduce((sum, item) => sum + Number(item.count), 0);
+  return { campaign: { slug: campaign.slug, cityName: campaign.cityName }, totalVotes,
+    candidates: candidates.map((item) => ({ key: item.key, name: item.name, count: Number(item.count), percentage: totalVotes ? Number((Number(item.count) / totalVotes * 100).toFixed(1)) : 0 })) };
+}
+
+function summary(campaign, candidates, trafficRows, threshold) {
+  const results = publicResults(campaign, candidates); const { totalVotes } = results;
   const sources = new Map(); const days = new Map();
   for (const row of trafficRows) { sources.set(row.source, (sources.get(row.source) || 0) + Number(row.count)); days.set(row.day, (days.get(row.day) || 0) + Number(row.count)); }
   const totalVisits = [...sources.values()].reduce((sum, count) => sum + count, 0);
   const visible = [...sources].map(([source, count]) => ({ source, count })).filter((row) => row.count >= threshold).sort((a, b) => b.count - a.count);
   const hidden = totalVisits - visible.reduce((sum, row) => sum + row.count, 0); if (hidden) visible.push({ source: "otros", count: hidden });
-  return { campaign: { slug: campaign.slug, cityName: campaign.cityName }, totalVotes, totalVisits,
-    candidates: candidates.map((item) => ({ key: item.key, name: item.name, count: Number(item.count), percentage: totalVotes ? Number((Number(item.count) / totalVotes * 100).toFixed(1)) : 0 })),
+  return { ...results, totalVisits,
     trafficBySource: visible, dailyTraffic: [...days].map(([day, count]) => ({ day, count })).sort((a, b) => a.day.localeCompare(b.day)), trafficThreshold: threshold };
 }
 
@@ -24,6 +29,7 @@ export class AguaMemoryStore {
   async getImage(slug, key) { const item = this.campaigns.get(slug)?.candidates.find((candidate) => candidate.key === key); return item ? { bytes: item.imageData, mimeType: item.mimeType } : null; }
   async incrementVote(slug, key) { if (!this.campaigns.get(slug)?.candidates.some((item) => item.key === key)) return false; const id = `${slug}|${key}`; this.votes.set(id, (this.votes.get(id) || 0) + 1); return true; }
   async incrementTraffic(slug, source, day) { if (!this.campaigns.has(slug)) return false; const id = `${day}|${slug}|${source}`; this.traffic.set(id, (this.traffic.get(id) || 0) + 1); return true; }
+  async getPublicResults(slug) { const campaign = await this.getCampaign(slug); if (!campaign) return null; return publicResults(campaign, campaign.candidates.map((item) => ({ ...item, count: this.votes.get(`${slug}|${item.key}`) || 0 }))); }
   async getSummary(slug) { const campaign = await this.getCampaign(slug); if (!campaign) return null; const candidates = campaign.candidates.map((item) => ({ ...item, count: this.votes.get(`${slug}|${item.key}`) || 0 })); const trafficRows = [...this.traffic].filter(([id]) => id.split("|")[1] === slug).map(([id, count]) => { const [day,,source] = id.split("|"); return { day, source, count }; }); return summary(campaign, candidates, trafficRows, this.threshold); }
   async close() {}
 }
@@ -59,6 +65,7 @@ export class AguaPostgresStore {
   async getImage(slug,key) { const result = await this.pool.query("SELECT image_data,mime_type FROM agua_candidates WHERE campaign_slug=$1 AND candidate_key=$2", [slug,key]); return result.rowCount ? { bytes: result.rows[0].image_data, mimeType: result.rows[0].mime_type } : null; }
   async incrementVote(slug,key) { const result = await this.pool.query(`INSERT INTO agua_vote_totals(campaign_slug,candidate_key,count) SELECT campaign_slug,candidate_key,1 FROM agua_candidates WHERE campaign_slug=$1 AND candidate_key=$2 ON CONFLICT(campaign_slug,candidate_key) DO UPDATE SET count=agua_vote_totals.count+1 RETURNING count`, [slug,key]); return result.rowCount === 1; }
   async incrementTraffic(slug,source,day) { const result = await this.pool.query(`INSERT INTO agua_traffic_totals(day,campaign_slug,source,count) SELECT $1,slug,$3,1 FROM agua_campaigns WHERE slug=$2 AND status='active' ON CONFLICT(day,campaign_slug,source) DO UPDATE SET count=agua_traffic_totals.count+1 RETURNING count`, [day,slug,source]); return result.rowCount === 1; }
+  async getPublicResults(slug) { const campaign = await this.getCampaign(slug); if (!campaign) return null; const votes = await this.pool.query("SELECT c.candidate_key,c.display_name,COALESCE(v.count,0)::bigint count FROM agua_candidates c LEFT JOIN agua_vote_totals v USING(campaign_slug,candidate_key) WHERE c.campaign_slug=$1 ORDER BY c.display_order", [slug]); return publicResults(campaign, votes.rows.map((row) => ({ key: row.candidate_key,name: row.display_name,count:Number(row.count) }))); }
   async getSummary(slug) { const campaign = await this.getCampaign(slug); if (!campaign) return null; const votes = await this.pool.query("SELECT c.candidate_key,c.display_name,COALESCE(v.count,0)::bigint count FROM agua_candidates c LEFT JOIN agua_vote_totals v USING(campaign_slug,candidate_key) WHERE c.campaign_slug=$1 ORDER BY c.display_order", [slug]); const traffic = await this.pool.query("SELECT day::text,source,count::bigint FROM agua_traffic_totals WHERE campaign_slug=$1", [slug]); return summary(campaign, votes.rows.map((row) => ({ key: row.candidate_key,name: row.display_name,count:Number(row.count) })), traffic.rows, this.threshold); }
   async close() { await this.pool.end(); }
 }
