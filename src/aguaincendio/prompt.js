@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = "versus-no-names-v1-2026-12-02";
+export const PROMPT_VERSION = "versus-no-names-cta-v2-2026-12-02";
 
 export function videoPrompt(campaign) {
   const candidateCount = campaign.candidates.length;
@@ -13,5 +13,5 @@ Do not display, infer, mention, pronounce, or add any person's name. Keep each p
 
 Add a dramatic dark arena background, subtle smoke, metallic particles, cinematic spotlights, smooth camera movement, professional sports-broadcast transitions, and cinematic sound design. Every person remains stationary, with no physical confrontation, aggressive gestures, weapons, symbols, endorsements, or depiction of results.
 
-Use reference image ${logoReference} only as the AguaIncendio brand logo; do not treat it as a person, and preserve its exact proportions and lettering. Finish on a clean dark background with space for an informational title and website. Vertical 9:16, 1080p, realistic photography, high production quality, neutral presentation, no spoken dialogue, no captions other than VS.`;
+Use reference image ${logoReference} only as the AguaIncendio brand logo; do not treat it as a person, and preserve its exact proportions and lettering. Show the AguaIncendio logo prominently at the beginning of the video. Finish with the logo on a clean dark background and a large, polished call-to-action button that reads exactly “¡VOTA AQUÍ!”. Keep the button clearly legible, centered, and on screen long enough to read. Vertical 9:16, 1080p, realistic photography, high production quality, neutral presentation, no spoken dialogue, and no captions other than VS and “¡VOTA AQUÍ!”.`;
 }
