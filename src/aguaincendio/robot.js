@@ -9,6 +9,7 @@ function digest(value) { return crypto.createHash("sha256").update(value).digest
 function legacyFingerprint(campaign,logo) { return digest(`${PROMPT_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`); }
 function fingerprint(campaign,logo) { return digest(`${PROMPT_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.sourceName}:${item.key}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`); }
 function sameCandidateMetadata(current,campaign) { return current?.candidates?.length===campaign.candidates.length&&campaign.candidates.every((item,index)=>{const prior=current.candidates[index];return prior?.fileId===item.fileId&&prior?.sourceName===item.sourceName&&prior?.key===item.key&&prior?.name===item.name;}); }
+function permanentlyBlocked(current) { return current?.videoStatus==="failed"&&/content_blocked|real people(?:'s)? names or likenesses/i.test(current.generationError||""); }
 export class AguaRobot {
   constructor({config,store,drive,video,notifier=null}) { this.config=config;this.store=store;this.drive=drive;this.video=video;this.notifier=notifier;this.running=null; }
   async sync() { if(this.running)return this.running; this.running=this.#sync().finally(()=>{this.running=null;}); return this.running; }
@@ -20,7 +21,7 @@ export class AguaRobot {
       const logo=campaign.logo||rootLogo; campaign.assetFingerprint=fingerprint(campaign,logo); const current=await this.store.getCampaign(campaign.slug);
       const unchanged=current?.assetFingerprint===campaign.assetFingerprint||(current?.assetFingerprint===legacyFingerprint(campaign,logo)&&sameCandidateMetadata(current,campaign));
       if(unchanged){
-        if(current.videoStatus!=="ready"&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}
+        if(current.videoStatus!=="ready"&&!permanentlyBlocked(current)&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}
         else { if(current.videoStatus==="ready"&&current.videoAlertKey)await this.#notifyRecovery(current); report.unchanged.push(campaign.slug); }
         continue;
       }
