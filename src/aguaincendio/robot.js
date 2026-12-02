@@ -5,7 +5,10 @@ import { isLogo, validateFolder } from "./naming.js";
 import { PROMPT_VERSION, videoPrompt } from "./prompt.js";
 
 const LOGO_PATH = new URL("../../public/aguaincendio/logo.jpg", import.meta.url);
-function fingerprint(campaign,logo) { return crypto.createHash("sha256").update(`${PROMPT_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`).digest("hex"); }
+function digest(value) { return crypto.createHash("sha256").update(value).digest("hex"); }
+function legacyFingerprint(campaign,logo) { return digest(`${PROMPT_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`); }
+function fingerprint(campaign,logo) { return digest(`${PROMPT_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.sourceName}:${item.key}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`); }
+function sameCandidateMetadata(current,campaign) { return current?.candidates?.length===campaign.candidates.length&&campaign.candidates.every((item,index)=>{const prior=current.candidates[index];return prior?.fileId===item.fileId&&prior?.sourceName===item.sourceName&&prior?.key===item.key&&prior?.name===item.name;}); }
 export class AguaRobot {
   constructor({config,store,drive,video,notifier=null}) { this.config=config;this.store=store;this.drive=drive;this.video=video;this.notifier=notifier;this.running=null; }
   async sync() { if(this.running)return this.running; this.running=this.#sync().finally(()=>{this.running=null;}); return this.running; }
@@ -15,7 +18,8 @@ export class AguaRobot {
       const validation=validateFolder(folder,await this.drive.list(folder.id)); if(!validation.valid){report.invalid.push({folder:folder.name,reason:validation.reason});continue;}
       const campaign=validation.campaign; if(slugs.has(campaign.slug)){report.invalid.push({folder:folder.name,reason:"Otra carpeta produce la misma URL."});continue;} slugs.add(campaign.slug);
       const logo=campaign.logo||rootLogo; campaign.assetFingerprint=fingerprint(campaign,logo); const current=await this.store.getCampaign(campaign.slug);
-      if(current?.assetFingerprint===campaign.assetFingerprint){
+      const unchanged=current?.assetFingerprint===campaign.assetFingerprint||(current?.assetFingerprint===legacyFingerprint(campaign,logo)&&sameCandidateMetadata(current,campaign));
+      if(unchanged){
         if(current.videoStatus!=="ready"&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}
         else { if(current.videoStatus==="ready"&&current.videoAlertKey)await this.#notifyRecovery(current); report.unchanged.push(campaign.slug); }
         continue;

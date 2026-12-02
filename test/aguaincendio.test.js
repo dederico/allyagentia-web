@@ -69,6 +69,18 @@ test("listener procesa cambios y genera video sólo una vez", async () => {
   assert.deepEqual((await robot.sync()).unchanged,["santiago"]); assert.equal(generations,1); assert.equal((await store.getVideo("santiago")).bytes.toString(),"video");
 });
 
+test("listener detecta archivos renombrados y conserva sus votos", async () => {
+  const store=new AguaMemoryStore(1); let corrected=false;
+  const drive={async list(id){if(id==="root")return[{id:"city",name:"Gobernatura",mimeType:"application/vnd.google-apps.folder"}];return corrected?[
+    {id:"a",name:"Félix Arratia.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"Héctor García.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"Mariana Rodríguez.png",mimeType:"image/png",md5Checksum:"3"}
+  ]:[{id:"a",name:"felix.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"hector.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"mariana.png",mimeType:"image/png",md5Checksum:"3"}];},async download(id){return Buffer.from(`image-${id}`);}};
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:false,geminiApiKey:""},store,drive,video:null});
+  assert.deepEqual((await robot.sync()).processed,["gobernatura"]); assert.equal(await store.incrementVote("gobernatura","mariana"),true);
+  corrected=true; assert.deepEqual((await robot.sync()).processed,["gobernatura"]);
+  const campaign=await store.getCampaign("gobernatura"); assert.deepEqual(campaign.candidates.map((item)=>item.name),["Félix Arratia","Héctor García","Mariana Rodríguez"]);
+  const results=await store.getPublicResults("gobernatura"); assert.equal(results.totalVotes,1); assert.equal(results.candidates.find((item)=>item.key==="mariana-rodriguez").count,1);
+});
+
 test("listener reintenta un video fallido aunque las imágenes no cambien", async () => {
   const store=new AguaMemoryStore(1); let attempts=0;
   const drive={async list(id){return id==="root"?[{id:"city",name:"Monterrey",mimeType:"application/vnd.google-apps.folder"}]:[
