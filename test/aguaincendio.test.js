@@ -38,6 +38,7 @@ test("rutas AguaIncendio registran votos agregados y protegen dashboard", async 
   const publicResponse=await fetch(`${origin}/api/aguaincendio/campaigns/santiago/results`); assert.equal(publicResponse.status,200); const publicData=await publicResponse.json(); assert.equal(publicData.totalVotes,1); assert.equal(publicData.candidates.length,3); assert.equal("totalVisits" in publicData,false); assert.equal("trafficBySource" in publicData,false);
   const login=await fetch(`${origin}/api/aguaincendio/admin/login`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({password})}); assert.equal(login.status,200); const cookie=login.headers.get("set-cookie").split(";")[0];
   const response=await fetch(`${origin}/api/aguaincendio/admin/santiago/summary`,{headers:{cookie}}); const data=await response.json(); assert.equal(data.totalVotes,1);assert.equal(data.totalVisits,1);
+  const statusResponse=await fetch(`${origin}/api/aguaincendio/admin/santiago/status`,{headers:{cookie}}); const statusData=await statusResponse.json(); assert.equal(statusData.hasVideo,true); assert.equal(statusData.videoStatus,"ready");
 });
 
 test("conserva portada, contacto, blog y artículos de AguaIncendio", async (context) => {
@@ -76,9 +77,10 @@ test("listener detecta archivos renombrados y conserva sus votos", async () => {
     {id:"a",name:"Félix Arratia.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"Héctor García.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"Mariana Rodríguez.png",mimeType:"image/png",md5Checksum:"3"}
   ]:[{id:"a",name:"felix.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"hector.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"mariana.png",mimeType:"image/png",md5Checksum:"3"}];},async download(id){return Buffer.from(`image-${id}`);}};
   const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:false,geminiApiKey:""},store,drive,video:null});
-  assert.deepEqual((await robot.sync()).processed,["gobernatura"]); assert.equal(await store.incrementVote("gobernatura","mariana"),true);
+  assert.deepEqual((await robot.sync()).processed,["gobernatura"]); await store.setVideo("gobernatura",Buffer.from("previous-video")); assert.equal(await store.incrementVote("gobernatura","mariana"),true);
   corrected=true; assert.deepEqual((await robot.sync()).processed,["gobernatura"]);
   const campaign=await store.getCampaign("gobernatura"); assert.deepEqual(campaign.candidates.map((item)=>item.name),["Félix Arratia","Héctor García","Mariana Rodríguez"]);
+  assert.equal(campaign.videoStatus,"pending"); assert.equal(campaign.hasVideo,true); assert.equal((await store.getVideo("gobernatura")).bytes.toString(),"previous-video");
   const results=await store.getPublicResults("gobernatura"); assert.equal(results.totalVotes,1); assert.equal(results.candidates.find((item)=>item.key==="mariana-rodriguez").count,1);
 });
 
