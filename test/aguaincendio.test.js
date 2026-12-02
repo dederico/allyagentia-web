@@ -32,6 +32,8 @@ test("el prompt de Gemini no comparte nombres de personas", () => {
   assert.match(prompt,/first 3 reference images/);
   assert.match(prompt,/¡VOTA AQUÍ!/);
   assert.match(prompt,/logo prominently at the beginning/);
+  assert.match(prompt,/absolute last shot/);
+  assert.match(prompt,/Hold this final call-to-action card until the video ends/);
 });
 
 test("rutas AguaIncendio registran votos agregados y protegen dashboard", async (context) => {
