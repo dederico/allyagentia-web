@@ -2,12 +2,12 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import { FOLDER } from "./drive.js";
 import { isLogo, validateFolder } from "./naming.js";
-import { PROMPT_VERSION, videoPrompt } from "./prompt.js";
 
 const LOGO_PATH = new URL("../../public/aguaincendio/logo.jpg", import.meta.url);
+const VIDEO_VERSION = "photo-montage-v2-2026-12-02";
 function digest(value) { return crypto.createHash("sha256").update(value).digest("hex"); }
-function legacyFingerprint(campaign,logo) { return digest(`${PROMPT_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`); }
-function fingerprint(campaign,logo) { return digest(`${PROMPT_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.sourceName}:${item.key}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`); }
+function legacyFingerprint(campaign,logo) { return digest(`${VIDEO_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`); }
+function fingerprint(campaign,logo) { return digest(`${VIDEO_VERSION}|official-logo-1|${campaign.cityName}|${campaign.candidates.map((item)=>`${item.fileId}:${item.sourceName}:${item.key}:${item.checksum}`).join("|")}|${logo?.id||""}:${logo?.md5Checksum||logo?.modifiedTime||""}`); }
 function sameCandidateMetadata(current,campaign) { return current?.candidates?.length===campaign.candidates.length&&campaign.candidates.every((item,index)=>{const prior=current.candidates[index];return prior?.fileId===item.fileId&&prior?.sourceName===item.sourceName&&prior?.key===item.key&&prior?.name===item.name;}); }
 export class AguaRobot {
   constructor({config,store,drive,video,notifier=null}) { this.config=config;this.store=store;this.drive=drive;this.video=video;this.notifier=notifier;this.running=null; }
@@ -31,7 +31,7 @@ export class AguaRobot {
     } catch(error) { report.failed.push({folder:folder.name,reason:error.message}); }
     return report;
   }
-  async generate(slug) { const assets=await this.store.generationAssets(slug); if(!assets)throw new Error("Campaña no encontrada."); await this.store.setVideoStatus(slug,"generating"); try { const bytes=await this.video.generate({prompt:videoPrompt(assets.campaign),references:assets.references}); await this.store.setVideo(slug,bytes); await this.#notifyRecovery(assets.campaign); return {slug,status:"ready"}; } catch(error) { await this.store.setVideoStatus(slug,"failed",error.message.slice(0,1000)); await this.#notifyFailure(assets.campaign,error); throw error; } }
+  async generate(slug) { const assets=await this.store.generationAssets(slug); if(!assets)throw new Error("Campaña no encontrada."); await this.store.setVideoStatus(slug,"generating"); try { const bytes=await this.video.generate({references:assets.references}); await this.store.setVideo(slug,bytes); await this.#notifyRecovery(assets.campaign); return {slug,status:"ready"}; } catch(error) { await this.store.setVideoStatus(slug,"failed",error.message.slice(0,1000)); await this.#notifyFailure(assets.campaign,error); throw error; } }
   async #notifyFailure(campaign,error) {
     if(!this.notifier?.enabled)return;
     const reason=String(error?.message||error).slice(0,1000); const key=crypto.createHash("sha256").update(`${campaign.assetFingerprint}|${reason}`).digest("hex");

@@ -7,7 +7,6 @@ import { AguaMemoryStore } from "../src/aguaincendio/store.js";
 import { validateFolder } from "../src/aguaincendio/naming.js";
 import { AguaRobot } from "../src/aguaincendio/robot.js";
 import { canonicalAguaUrl, isAguaAlias, isAguaHost } from "../src/aguaincendio/host-routing.js";
-import { videoPrompt } from "../src/aguaincendio/prompt.js";
 
 function passwordHash(password) { const salt="0123456789abcdef0123456789abcdef"; return `scrypt$${salt}$${crypto.scryptSync(password,salt,64).toString("hex")}`; }
 
@@ -19,8 +18,6 @@ test("convierte una carpeta de Drive en campaña", () => {
     {id:"logo",name:"logo.jpg",mimeType:"image/jpeg"}
   ]);
   assert.equal(result.valid,true); assert.equal(result.campaign.slug,"santiago"); assert.deepEqual(result.campaign.candidates.map((item)=>item.name),["Juan Perez","Pedro Fernandez","Sofia Martinez"]);
-  assert.match(videoPrompt(result.campaign),/reference image 4 only as the AguaIncendio brand logo/);
-  assert.match(videoPrompt(result.campaign),/Show the letters VS exactly once/);
 });
 
 test("rutas AguaIncendio registran votos agregados y protegen dashboard", async (context) => {
@@ -66,8 +63,8 @@ test("listener procesa cambios y genera video sólo una vez", async () => {
   const drive={async list(id){return id==="root"?[{id:"city",name:"Santiago",mimeType:"application/vnd.google-apps.folder"}]:[
     {id:"a",name:"juan_perez.jpg",mimeType:"image/jpeg",md5Checksum:"1"},{id:"b",name:"pedro_fernandez.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"sofia_martinez.webp",mimeType:"image/webp",md5Checksum:"3"}
   ];},async download(id){return Buffer.from(`image-${id}`);}};
-  const video={async generate({references,prompt}){generations+=1;assert.equal(references.length,4);assert.match(prompt,/Santiago/);return Buffer.from("video");}};
-  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video});
+  const video={async generate(input){generations+=1;assert.deepEqual(Object.keys(input),["references"]);assert.equal(input.references.length,4);return Buffer.from("video");}};
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true},store,drive,video});
   const first=await robot.sync(); assert.deepEqual(first.processed,["santiago"]); assert.deepEqual(first.generated,["santiago"]);
   assert.deepEqual((await robot.sync()).unchanged,["santiago"]); assert.equal(generations,1); assert.equal((await store.getVideo("santiago")).bytes.toString(),"video");
 });
@@ -77,7 +74,7 @@ test("listener detecta archivos renombrados y conserva sus votos", async () => {
   const drive={async list(id){if(id==="root")return[{id:"city",name:"Gobernatura",mimeType:"application/vnd.google-apps.folder"}];return corrected?[
     {id:"a",name:"Félix Arratia.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"Héctor García.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"Mariana Rodríguez.png",mimeType:"image/png",md5Checksum:"3"}
   ]:[{id:"a",name:"felix.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"hector.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"mariana.png",mimeType:"image/png",md5Checksum:"3"}];},async download(id){return Buffer.from(`image-${id}`);}};
-  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:false,geminiApiKey:""},store,drive,video:null});
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:false},store,drive,video:null});
   assert.deepEqual((await robot.sync()).processed,["gobernatura"]); await store.setVideo("gobernatura",Buffer.from("previous-video")); assert.equal(await store.incrementVote("gobernatura","mariana"),true);
   corrected=true; assert.deepEqual((await robot.sync()).processed,["gobernatura"]);
   const campaign=await store.getCampaign("gobernatura"); assert.deepEqual(campaign.candidates.map((item)=>item.name),["Félix Arratia","Héctor García","Mariana Rodríguez"]);
@@ -91,7 +88,7 @@ test("listener reintenta un video fallido aunque las imágenes no cambien", asyn
     {id:"a",name:"mike_flores.jpeg",mimeType:"image/jpeg",md5Checksum:"1"},{id:"b",name:"lorena_de_la_garza.jpg",mimeType:"image/jpeg",md5Checksum:"2"}
   ];},async download(id){return Buffer.from(`image-${id}`);}};
   const video={async generate(){attempts+=1;if(attempts===1)throw new Error("fallo temporal");return Buffer.from("video");}};
-  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video});
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true},store,drive,video});
   const failed=await robot.sync(); assert.equal(failed.failed.length,1); assert.equal((await store.getCampaign("monterrey")).videoStatus,"failed");
   const retried=await robot.sync(); assert.deepEqual(retried.generated,["monterrey"]); assert.equal(attempts,2); assert.equal((await store.getCampaign("monterrey")).videoStatus,"ready");
 });
@@ -102,7 +99,7 @@ test("listener genera el montaje sin depender de una clave de Gemini", async () 
     {id:"a",name:"1_Félix Arratia.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"2_Mariana Rodríguez.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"3_Héctor García.png",mimeType:"image/png",md5Checksum:"3"}
   ];},async download(id){return Buffer.from(`image-${id}`);}};
   const video={async generate(){attempts+=1;return Buffer.from("montage");}};
-  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:""},store,drive,video});
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true},store,drive,video});
   const result=await robot.sync(); assert.deepEqual(result.generated,["gobernatura"]); assert.equal(attempts,1); assert.equal((await store.getCampaign("gobernatura")).videoStatus,"ready");
 });
 
@@ -113,7 +110,7 @@ test("avisa una sola vez por el mismo fallo y confirma la recuperación", async 
   ];},async download(id){return Buffer.from(`image-${id}`);}};
   const video={async generate(){attempts+=1;if(attempts<3)throw new Error("Gemini sin capacidad");return Buffer.from("video");}};
   const notifier={enabled:true,async videoFailed(event){failed.push(event);},async videoRecovered(event){recovered.push(event);}};
-  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video,notifier});
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true},store,drive,video,notifier});
   assert.equal((await robot.sync()).failed.length,1);
   assert.equal((await robot.sync()).failed.length,1);
   assert.deepEqual((await robot.sync()).generated,["monterrey"]);
