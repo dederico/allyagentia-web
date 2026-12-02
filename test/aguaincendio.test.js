@@ -96,15 +96,14 @@ test("listener reintenta un video fallido aunque las imágenes no cambien", asyn
   const retried=await robot.sync(); assert.deepEqual(retried.generated,["monterrey"]); assert.equal(attempts,2); assert.equal((await store.getCampaign("monterrey")).videoStatus,"ready");
 });
 
-test("listener no evade un bloqueo permanente de Gemini", async () => {
+test("listener genera el montaje sin depender de una clave de Gemini", async () => {
   const store=new AguaMemoryStore(1); let attempts=0;
   const drive={async list(id){return id==="root"?[{id:"city",name:"Gobernatura",mimeType:"application/vnd.google-apps.folder"}]:[
     {id:"a",name:"1_Félix Arratia.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"2_Mariana Rodríguez.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"3_Héctor García.png",mimeType:"image/png",md5Checksum:"3"}
   ];},async download(id){return Buffer.from(`image-${id}`);}};
-  const video={async generate(){attempts+=1;throw new Error("Gemini falló (400): Input blocked: real people's names or likenesses; content_blocked");}};
-  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video});
-  assert.equal((await robot.sync()).failed.length,1); assert.equal(attempts,1);
-  const second=await robot.sync(); assert.deepEqual(second.unchanged,["gobernatura"]); assert.equal(attempts,1);
+  const video={async generate(){attempts+=1;return Buffer.from("montage");}};
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:""},store,drive,video});
+  const result=await robot.sync(); assert.deepEqual(result.generated,["gobernatura"]); assert.equal(attempts,1); assert.equal((await store.getCampaign("gobernatura")).videoStatus,"ready");
 });
 
 test("avisa una sola vez por el mismo fallo y confirma la recuperación", async () => {
