@@ -1,4 +1,20 @@
 .video-matchup {
-  width: min(650px, 100%);
+  position: relative;
+  width: min(540px, 100%);
   margin: auto;
+}
+
+.video-matchup .sound-toggle {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  right: 14px;
+  padding: 10px 14px;
+  border: 1px solid #ffffff55;
+  border-radius: 999px;
+  background: #090b10dd;
+  box-shadow: 0 4px 18px #0008;
+  color: #fff;
+  font-size: .85rem;
+  backdrop-filter: blur(8px);
 }

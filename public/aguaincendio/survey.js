@@ -3,6 +3,8 @@ const slug = main?.dataset.slug;
 const status = document.querySelector("#status");
 const results = document.querySelector("#public-results");
 const resultTotal = document.querySelector("#result-total");
+const video = document.querySelector(".video-matchup video");
+const soundToggle = document.querySelector(".sound-toggle");
 
 function source() {
   const value = new URLSearchParams(location.search).get("src")?.toLowerCase();
@@ -26,6 +28,24 @@ async function loadResults() {
 }
 
 if (slug) {
+  if (video && soundToggle) {
+    video.muted = true;
+    video.play().catch(() => { soundToggle.textContent = "▶ Reproducir con sonido"; });
+    soundToggle.addEventListener("click", async () => {
+      const enableSound = video.muted;
+      video.muted = !enableSound;
+      if (enableSound) video.volume = 1;
+      try { await video.play(); } catch { video.muted = true; }
+      const soundEnabled = !video.muted;
+      soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+      soundToggle.textContent = soundEnabled ? "🔇 Silenciar" : "🔊 Activar sonido";
+    });
+    video.addEventListener("volumechange", () => {
+      const soundEnabled = !video.muted && video.volume > 0;
+      soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+      soundToggle.textContent = soundEnabled ? "🔇 Silenciar" : "🔊 Activar sonido";
+    });
+  }
   loadResults();
   setInterval(() => { if (!document.hidden) loadResults(); }, 3000);
   fetch(`/api/aguaincendio/campaigns/${slug}/traffic`, {
