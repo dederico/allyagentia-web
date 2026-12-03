@@ -5,6 +5,10 @@ const results = document.querySelector("#public-results");
 const resultTotal = document.querySelector("#result-total");
 const video = document.querySelector(".video-matchup video");
 const soundToggle = document.querySelector(".sound-toggle");
+const liveResults = document.querySelector("#live-results");
+const resultsGate = document.querySelector("#results-gate");
+const postVote = document.querySelector("#post-vote");
+let resultsUnlocked = false;
 
 function source() {
   const value = new URLSearchParams(location.search).get("src")?.toLowerCase();
@@ -18,13 +22,47 @@ function escapeHtml(value) {
 async function loadResults() {
   try {
     const response = await fetch(`/api/aguaincendio/campaigns/${slug}/results`, { cache: "no-store" });
+    if (response.status === 403) {
+      resultsGate.hidden = false;
+      liveResults.hidden = true;
+      postVote.hidden = true;
+      return false;
+    }
     if (!response.ok) throw new Error();
     const data = await response.json();
+    resultsUnlocked = true;
+    resultsGate.hidden = true;
+    liveResults.hidden = false;
+    postVote.hidden = false;
     resultTotal.textContent = `${data.totalVotes.toLocaleString("es-MX")} ${data.totalVotes === 1 ? "voto" : "votos"}`;
     results.innerHTML = data.candidates.map((candidate) => `<article class="row"><b>${escapeHtml(candidate.name)}</b><span class="bar"><i style="width:${candidate.percentage}%"></i></span><span>${candidate.count.toLocaleString("es-MX")} · ${candidate.percentage}%</span></article>`).join("");
+    return true;
   } catch {
-    if (!results.children.length || results.textContent.includes("Consultando")) results.innerHTML = "<p>No pudimos actualizar los resultados en este momento.</p>";
+    if (resultsUnlocked && !results.children.length) results.innerHTML = "<p>No pudimos actualizar los resultados en este momento.</p>";
+    return false;
   }
+}
+
+async function loadOtherCampaigns() {
+  const container = document.querySelector("#other-campaigns");
+  if (!container) return;
+  try {
+    const response = await fetch("/api/aguaincendio/campaigns", { cache: "no-store" });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    const others = data.campaigns.filter((campaign) => campaign.slug !== slug);
+    container.innerHTML = others.length
+      ? others.map((campaign) => `<a href="/${encodeURIComponent(campaign.slug)}"><b>${escapeHtml(campaign.cityName)}</b><span>${escapeHtml(campaign.title)}</span></a>`).join("")
+      : "<p>Pronto habrá más careos disponibles.</p>";
+  } catch { container.innerHTML = "<p>No pudimos consultar otros careos.</p>"; }
+}
+
+function configureShare() {
+  const link = document.querySelector("#share-whatsapp");
+  if (!link) return;
+  const cleanUrl = `${location.origin}/${encodeURIComponent(slug)}?src=whatsapp`;
+  const title = main?.dataset.shareTitle || "Participa en este sondeo";
+  link.href = `https://wa.me/?text=${encodeURIComponent(`${title}\n\nVota aquí: ${cleanUrl}`)}`;
 }
 
 if (slug) {
@@ -46,8 +84,10 @@ if (slug) {
       soundToggle.textContent = soundEnabled ? "🔇 Silenciar" : "🔊 Activar sonido";
     });
   }
+  configureShare();
+  loadOtherCampaigns();
   loadResults();
-  setInterval(() => { if (!document.hidden) loadResults(); }, 3000);
+  setInterval(() => { if (!document.hidden && resultsUnlocked) loadResults(); }, 3000);
   fetch(`/api/aguaincendio/campaigns/${slug}/traffic`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -67,6 +107,7 @@ if (slug) {
       const data = await response.json().catch(() => ({}));
       if (response.status === 409) {
         status.textContent = data.error || "Este dispositivo ya registró un voto en esta encuesta.";
+        await loadResults();
         return;
       }
       if (!response.ok) throw new Error();

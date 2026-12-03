@@ -1,0 +1,35 @@
+.header-brand { display: block; }
+header nav, footer nav { display: flex; gap: 20px; }
+header a, footer a { color: #f7f3e8; text-decoration: none; }
+header a:hover, footer a:hover { text-decoration: underline; }
+
+.ballot button { display: flex; align-items: center; gap: 12px; text-align: left; }
+.ballot button img { width: 54px; height: 54px; flex: 0 0 54px; object-fit: cover; border: 2px solid #fff8; border-radius: 50%; }
+
+.results-gate { max-width: 850px; margin: 46px auto 0; padding: 30px; border: 1px solid #2c3443; border-radius: 18px; background: #0e141e; }
+.results-gate b, .results-gate span { display: block; }
+.results-gate b { font-size: 1.4rem; }
+.results-gate span { margin-top: 8px; color: var(--muted); }
+
+.post-vote { max-width: 850px; margin: 22px auto 0; }
+.share-whatsapp { display: block; padding: 17px 22px; border-radius: 12px; background: #1fa855; color: #fff; text-decoration: none; font-size: 1.05rem; font-weight: 900; }
+.survey-links { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.survey-links a, .quote-card > a { display: block; padding: 15px; border: 1px solid #3b4558; border-radius: 12px; color: #fff; text-decoration: none; font-weight: 800; }
+.other-polls { margin-top: 34px; text-align: left; }
+.other-polls h2 { margin-top: 4px; }
+.other-polls > div { display: grid; gap: 10px; }
+.other-polls > div > a { display: flex; justify-content: space-between; gap: 20px; padding: 16px; border: 1px solid #2c3443; border-radius: 12px; background: #111722; color: #fff; text-decoration: none; }
+.other-polls > div > a span { color: var(--muted); text-align: right; }
+.quote-card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px; margin-top: 34px; padding: 28px; text-align: left; border: 1px solid #edbb6266; border-radius: 18px; background: linear-gradient(135deg, #17202d, #271710); }
+.quote-card h2 { margin: 5px 0; }
+.quote-card p { color: var(--muted); }
+.quote-card > a { background: var(--red); border-color: var(--red); white-space: nowrap; }
+
+@media (max-width: 650px) {
+  header nav { display: none; }
+  footer { align-items: flex-start; flex-direction: column; gap: 20px; }
+  .survey-links, .quote-card { grid-template-columns: 1fr; }
+  .other-polls > div > a { align-items: flex-start; flex-direction: column; }
+  .other-polls > div > a span { text-align: left; }
+  .quote-card > a { text-align: center; }
+}
