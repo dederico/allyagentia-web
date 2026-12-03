@@ -8,6 +8,7 @@ import { validateFolder } from "../src/aguaincendio/naming.js";
 import { videoPrompt } from "../src/aguaincendio/prompt.js";
 import { AguaRobot } from "../src/aguaincendio/robot.js";
 import { canonicalAguaUrl, isAguaAlias, isAguaHost } from "../src/aguaincendio/host-routing.js";
+import { campaignPhase } from "../src/aguaincendio/schedule.js";
 import sharp from "sharp";
 
 function passwordHash(password) { const salt="0123456789abcdef0123456789abcdef"; return `scrypt$${salt}$${crypto.scryptSync(password,salt,64).toString("hex")}`; }
@@ -63,7 +64,7 @@ test("rutas AguaIncendio registran votos agregados y protegen dashboard", async 
   const page=await fetch(`${origin}/santiago`); assert.equal(page.status,200); const voterCookie=page.headers.get("set-cookie").split(";")[0]; const html=await page.text(); assert.match(html,/poster="\/aguaincendio\/logo\.jpg"/); assert.match(html,/<video[^>]+autoplay[^>]+muted/); assert.match(html,/class="sound-toggle"/); assert.match(html,/SONDEO ABIERTO/); assert.doesNotMatch(html,/SONDEO DEMOSTRATIVO/); assert.match(html,/property="og:description" content="Juan Perez, Pedro Fernandez o Sofia Martinez\. Vota y mira el resultado al instante\."/); assert.match(html,/data-share-version="[a-f0-9]{12}"/); assert.doesNotMatch(html,/Vota para ver el resultado/); assert.match(html,/alt="Fotografía de Juan Perez"/); assert.match(html,/alt="Fotografía de Pedro Fernandez"/); assert.match(html,/alt="Fotografía de Sofia Martinez"/); assert.match(html,/Compártelo por WhatsApp/); assert.match(html,/AguaIncendioMX/); assert.doesNotMatch(html,/video-names/); assert.equal((html.match(/data-key=/g)||[]).length,3);
   assert.equal((await fetch(`${origin}/api/aguaincendio/system/campaigns/santiago/content`,{method:"PATCH",headers:{authorization:"Bearer incorrecto","content-type":"application/json"},body:JSON.stringify({h1:"Título privado"})})).status,401);
   const contentUpdate=await fetch(`${origin}/api/aguaincendio/system/campaigns/santiago/content`,{method:"PATCH",headers:{authorization:"Bearer sync","content-type":"application/json"},body:JSON.stringify({h1:"Una pregunta especial para Santiago",h1Size:"small",intro:"Este texto sólo aparece en Santiago.",seoTitle:"Santiago especial | AguaIncendio",metaDescription:"Descripción social de Santiago.",ogTitle:"Título social de Santiago",ogDescription:"Descripción Open Graph.",ogImage:"https://aguaincendio.mx/aguaincendio/og-santiago.jpg",twitterCard:"summary_large_image",closesAt:"2099-12-13T23:59:00-06:00"})}); assert.equal(contentUpdate.status,200);
-  const customized=await fetch(`${origin}/santiago`); const customizedHtml=await customized.text(); assert.match(customizedHtml,/Una pregunta especial para Santiago/); assert.match(customizedHtml,/class="h1-small"/); assert.match(customizedHtml,/Este texto sólo aparece en Santiago/); assert.match(customizedHtml,/class="campaign-countdown" data-closes-at="2099-12-13T23:59:00-06:00"/); assert.match(customizedHtml,/<title>Santiago especial \| AguaIncendio<\/title>/); assert.match(customizedHtml,/property="og:title" content="Título social de Santiago"/); assert.match(customizedHtml,/property="og:image" content="https:\/\/aguaincendio\.mx\/api\/aguaincendio\/campaigns\/santiago\/og\.jpg\?v=[a-f0-9]{12}"/);
+  const customized=await fetch(`${origin}/santiago`); const customizedHtml=await customized.text(); assert.match(customizedHtml,/Una pregunta especial para Santiago/); assert.match(customizedHtml,/class="h1-small"/); assert.match(customizedHtml,/Este texto sólo aparece en Santiago/); assert.match(customizedHtml,/class="campaign-countdown"/); assert.match(customizedHtml,/data-opens-at=""/); assert.match(customizedHtml,/data-closes-at="2099-12-13T23:59:00-06:00"/); assert.match(customizedHtml,/<title>Santiago especial \| AguaIncendio<\/title>/); assert.match(customizedHtml,/property="og:title" content="Título social de Santiago"/); assert.match(customizedHtml,/property="og:image" content="https:\/\/aguaincendio\.mx\/api\/aguaincendio\/campaigns\/santiago\/og\.jpg\?v=[a-f0-9]{12}"/);
   const ogResponse=await fetch(`${origin}/api/aguaincendio/campaigns/santiago/og.jpg`); assert.equal(ogResponse.status,200); assert.match(ogResponse.headers.get("content-type"),/image\/jpeg/); const ogMetadata=await sharp(Buffer.from(await ogResponse.arrayBuffer())).metadata(); assert.equal(ogMetadata.width,1200); assert.equal(ogMetadata.height,630);
   const campaignsResponse=await fetch(`${origin}/api/aguaincendio/campaigns`); assert.equal(campaignsResponse.status,200); assert.deepEqual((await campaignsResponse.json()).campaigns.map((item)=>item.slug),["santiago"]);
   assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/santiago/traffic`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({source:"facebook"})})).status,204);
@@ -77,6 +78,35 @@ test("rutas AguaIncendio registran votos agregados y protegen dashboard", async 
   const response=await fetch(`${origin}/api/aguaincendio/admin/santiago/summary`,{headers:{cookie}}); const data=await response.json(); assert.equal(data.totalVotes,1);assert.equal(data.totalVisits,1);
   const statusResponse=await fetch(`${origin}/api/aguaincendio/admin/santiago/status`,{headers:{cookie}}); const statusData=await statusResponse.json(); assert.equal(statusData.hasVideo,true); assert.equal(statusData.videoStatus,"ready");
   const upload=await fetch(`${origin}/api/aguaincendio/admin/santiago/video`,{method:"POST",headers:{cookie,origin,"content-type":"video/mp4"},body:Buffer.from("replacement-video")}); assert.equal(upload.status,201); assert.equal((await store.getVideo("santiago")).bytes.toString(),"replacement-video");
+});
+
+test("agenda campañas y aplica apertura y cierre automáticos", async (context) => {
+  assert.equal(campaignPhase({opensAt:"2099-01-01T00:00:00-06:00"}),"scheduled");
+  assert.equal(campaignPhase({opensAt:"2000-01-01T00:00:00Z",closesAt:"2099-01-01T00:00:00Z"}),"open");
+  assert.equal(campaignPhase({closesAt:"2000-01-01T00:00:00Z"}),"closed");
+  const store=new AguaMemoryStore(1); await store.upsertCampaign({slug:"saltillo",cityName:"Saltillo",folderId:"city",assetFingerprint:"schedule",candidates:[
+    {key:"ana",name:"Ana",fileId:"a",sourceName:"ana.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
+    {key:"beto",name:"Beto",fileId:"b",sourceName:"beto.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
+  ]});
+  const password="agenda-secreta"; const config={production:false,publicOrigin:"http://127.0.0.1",adminPasswordHash:passwordHash(password),sessionSecret:"agenda-session",syncSecret:"sync",autoGenerateVideo:false};
+  const app=createAguaApp({config,store,robot:{async sync(){return{};}}}); const server=app.listen(0,"127.0.0.1"); context.after(()=>server.close()); await once(server,"listening"); const origin=`http://127.0.0.1:${server.address().port}`; config.publicOrigin=origin;
+  const agendaPage=await fetch(`${origin}/agenda_dashboard`); assert.equal(agendaPage.status,200); assert.match(await agendaPage.text(),/Agenda de careos/);
+  assert.equal((await fetch(`${origin}/api/aguaincendio/admin/schedule`)).status,401);
+  const login=await fetch(`${origin}/api/aguaincendio/admin/login`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({password})}); assert.equal(login.status,200); const cookie=login.headers.get("set-cookie").split(";")[0];
+  const scheduleHeaders={cookie,origin,"content-type":"application/json"};
+  const scheduled=await fetch(`${origin}/api/aguaincendio/admin/saltillo/schedule`,{method:"PATCH",headers:scheduleHeaders,body:JSON.stringify({opensAt:"2099-01-01T09:00:00-06:00",closesAt:"2099-01-07T23:59:00-06:00"})}); assert.equal(scheduled.status,200); assert.equal((await scheduled.json()).campaign.phase,"scheduled");
+  assert.deepEqual((await (await fetch(`${origin}/api/aguaincendio/campaigns`)).json()).campaigns,[]);
+  const scheduledResults=await fetch(`${origin}/api/aguaincendio/campaigns/saltillo/results`); assert.equal(scheduledResults.status,403); assert.equal((await scheduledResults.json()).code,"poll_not_open");
+  const scheduledVote=await fetch(`${origin}/api/aguaincendio/campaigns/saltillo/votes`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({candidateKey:"ana"})}); assert.equal(scheduledVote.status,403);
+  const scheduledHtml=await (await fetch(`${origin}/saltillo`)).text(); assert.match(scheduledHtml,/data-phase="scheduled"/); assert.equal((scheduledHtml.match(/data-key="[^"]+" disabled/g)||[]).length,2);
+  const invalid=await fetch(`${origin}/api/aguaincendio/admin/saltillo/schedule`,{method:"PATCH",headers:scheduleHeaders,body:JSON.stringify({opensAt:"2099-01-08T09:00:00-06:00"})}); assert.equal(invalid.status,400);
+  const opened=await fetch(`${origin}/api/aguaincendio/admin/saltillo/schedule`,{method:"PATCH",headers:scheduleHeaders,body:JSON.stringify({opensAt:"2000-01-01T09:00:00-06:00",closesAt:"2099-01-07T23:59:00-06:00"})}); assert.equal(opened.status,200); assert.equal((await opened.json()).campaign.phase,"open");
+  assert.deepEqual((await (await fetch(`${origin}/api/aguaincendio/campaigns`)).json()).campaigns.map((item)=>item.slug),["saltillo"]);
+  assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/saltillo/results`)).status,200);
+  const closed=await fetch(`${origin}/api/aguaincendio/admin/saltillo/schedule`,{method:"PATCH",headers:scheduleHeaders,body:JSON.stringify({opensAt:null,closesAt:"2000-01-02T09:00:00-06:00"})}); assert.equal(closed.status,200); assert.equal((await closed.json()).campaign.phase,"closed");
+  assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/saltillo/results`)).status,200);
+  const closedVote=await fetch(`${origin}/api/aguaincendio/campaigns/saltillo/votes`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({candidateKey:"ana"})}); assert.equal(closedVote.status,410);
+  const agendaData=await (await fetch(`${origin}/api/aguaincendio/admin/schedule`,{headers:{cookie}})).json(); assert.equal(agendaData.campaigns[0].phase,"closed");
 });
 
 test("conserva portada, contacto, blog y artículos de AguaIncendio", async (context) => {

@@ -10,6 +10,8 @@ const postVote = document.querySelector("#post-vote");
 const countdownBox = document.querySelector(".campaign-countdown");
 const countdown = document.querySelector("#campaign-countdown");
 let resultsLoaded = false;
+let resultsLoading = false;
+let voteLocked = false;
 
 function source() {
   const value = new URLSearchParams(location.search).get("src")?.toLowerCase();
@@ -21,8 +23,16 @@ function escapeHtml(value) {
 }
 
 async function loadResults() {
+  if (resultsLoading) return false;
+  resultsLoading = true;
   try {
     const response = await fetch(`/api/aguaincendio/campaigns/${slug}/results`, { cache: "no-store" });
+    if (response.status === 403) {
+      resultsLoaded = false;
+      liveResults.hidden = true;
+      postVote.hidden = true;
+      return false;
+    }
     if (!response.ok) throw new Error();
     const data = await response.json();
     resultsLoaded = true;
@@ -34,6 +44,8 @@ async function loadResults() {
   } catch {
     if (resultsLoaded && !results.children.length) results.innerHTML = "<p>No pudimos actualizar los resultados en este momento.</p>";
     return false;
+  } finally {
+    resultsLoading = false;
   }
 }
 
@@ -60,34 +72,69 @@ function configureShare() {
   link.href = `https://wa.me/?text=${encodeURIComponent(`Vota aquí: ${cleanUrl}`)}`;
 }
 
-function configureCountdown() {
-  if (!countdownBox || !countdown) return;
-  const closesAt = Date.parse(countdownBox.dataset.closesAt || "");
-  if (!Number.isFinite(closesAt)) {
-    countdownBox.hidden = true;
-    return;
-  }
-  const update = () => {
-    const remaining = Math.max(0, closesAt - Date.now());
-    if (!remaining) {
-      countdown.textContent = "Sondeo cerrado";
-      countdownBox.classList.add("urgent", "closed");
-      document.querySelectorAll("[data-key]").forEach((button) => { button.disabled = true; });
-      return false;
-    }
-    const totalSeconds = Math.floor(remaining / 1000);
+function configureSchedule() {
+  const opensAt = Date.parse(countdownBox?.dataset.opensAt || "");
+  const closesAt = Date.parse(countdownBox?.dataset.closesAt || "");
+  const label = countdownBox?.querySelector("span");
+  const buttons = [...document.querySelectorAll("[data-key]")];
+  const phase = () => {
+    const now = Date.now();
+    if (Number.isFinite(opensAt) && now < opensAt) return "scheduled";
+    if (Number.isFinite(closesAt) && now >= closesAt) return "closed";
+    return "open";
+  };
+  const duration = (remaining) => {
+    const totalSeconds = Math.max(0, Math.floor(remaining / 1000));
     const days = Math.floor(totalSeconds / 86400);
     const hours = Math.floor(totalSeconds % 86400 / 3600);
     const minutes = Math.floor(totalSeconds % 3600 / 60);
     const seconds = totalSeconds % 60;
     const clock = [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
-    countdown.textContent = `Cierra en ${days ? `${days} ${days === 1 ? "día" : "días"} ` : ""}${clock}`;
-    countdownBox.classList.toggle("urgent", remaining <= 86400000);
-    return true;
+    return `${days ? `${days} ${days === 1 ? "día" : "días"} ` : ""}${clock}`;
   };
-  if (update()) {
-    const timer = setInterval(() => { if (!update()) clearInterval(timer); }, 1000);
-  }
+  let previousPhase = null;
+  const update = () => {
+    const current = phase();
+    main.dataset.phase = current;
+    buttons.forEach((button) => { button.disabled = current !== "open" || voteLocked; });
+    if (current === "scheduled") {
+      liveResults.hidden = true;
+      postVote.hidden = true;
+      if (countdownBox && countdown) {
+        countdownBox.hidden = false;
+        countdownBox.classList.remove("urgent", "closed");
+        label.textContent = "Apertura";
+        countdown.textContent = `Abre en ${duration(opensAt - Date.now())}`;
+      }
+    } else if (current === "closed") {
+      if (countdownBox && countdown) {
+        countdownBox.hidden = false;
+        countdownBox.classList.add("urgent", "closed");
+        label.textContent = "Estado";
+        countdown.textContent = "Sondeo cerrado";
+      }
+      if (!resultsLoaded) loadResults();
+    } else {
+      if (countdownBox && countdown && Number.isFinite(closesAt)) {
+        const remaining = closesAt - Date.now();
+        countdownBox.hidden = false;
+        countdownBox.classList.remove("closed");
+        countdownBox.classList.toggle("urgent", remaining <= 86400000);
+        label.textContent = "Cuenta regresiva";
+        countdown.textContent = `Cierra en ${duration(remaining)}`;
+      } else if (countdownBox) {
+        countdownBox.hidden = true;
+      }
+      if (!resultsLoaded) loadResults();
+    }
+    if (current !== previousPhase) {
+      previousPhase = current;
+      if (current === "open") status.textContent = "";
+      if (current === "closed") status.textContent = "Este sondeo ya cerró.";
+    }
+  };
+  update();
+  setInterval(update, 1000);
 }
 
 if (slug) {
@@ -110,9 +157,8 @@ if (slug) {
     });
   }
   configureShare();
-  configureCountdown();
+  configureSchedule();
   loadOtherCampaigns();
-  loadResults();
   setInterval(() => { if (!document.hidden && resultsLoaded) loadResults(); }, 3000);
   fetch(`/api/aguaincendio/campaigns/${slug}/traffic`, {
     method: "POST",
@@ -122,6 +168,7 @@ if (slug) {
   }).catch(() => {});
 
   document.querySelectorAll("[data-key]").forEach((button) => button.addEventListener("click", async () => {
+    voteLocked = true;
     document.querySelectorAll("[data-key]").forEach((item) => { item.disabled = true; });
     status.textContent = "Registrando tu voto…";
     try {
@@ -140,12 +187,17 @@ if (slug) {
         status.textContent = data.error || "Este sondeo ya cerró.";
         return;
       }
+      if (response.status === 403 && data.code === "poll_not_open") {
+        status.textContent = data.error || "Este sondeo todavía no abre.";
+        return;
+      }
       if (!response.ok) throw new Error();
       status.textContent = "¡Gracias! Tu voto quedó registrado en el conteo general.";
       await loadResults();
     } catch {
       status.textContent = "No pudimos registrar el voto. Intenta nuevamente.";
-      document.querySelectorAll("[data-key]").forEach((item) => { item.disabled = false; });
+      voteLocked = false;
+      if (main.dataset.phase === "open") document.querySelectorAll("[data-key]").forEach((item) => { item.disabled = false; });
     }
   }));
 }

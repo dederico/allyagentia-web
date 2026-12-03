@@ -26,6 +26,31 @@ header a:hover, footer a:hover { text-decoration: underline; }
 .quote-card p { color: var(--muted); }
 .quote-card > a { background: var(--red); border-color: var(--red); white-space: nowrap; }
 
+.agenda-dashboard { width: min(1120px, calc(100% - 32px)); text-align: left; }
+.agenda-dashboard h1 { text-align: left; }
+.agenda-dashboard .top { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.agenda-dashboard button { width: auto; }
+#agenda-login { width: min(520px, 100%); margin: 40px auto; padding: 30px; border: 1px solid #2c3443; border-radius: 18px; background: #111722; }
+#agenda-login form { display: flex; gap: 10px; }
+#agenda-login input, .agenda-fields input { width: 100%; padding: 14px; border: 1px solid #3b4558; border-radius: 10px; background: #0c111a; color: #fff; font: inherit; }
+.agenda-note { margin: 12px 0 24px; color: var(--muted); }
+#agenda-list { display: grid; gap: 16px; }
+.agenda-card { padding: 22px; border: 1px solid #2c3443; border-radius: 16px; background: #111722; }
+.agenda-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.agenda-card h2 { margin: 0; }
+.agenda-card p { margin: 5px 0 0; color: var(--muted); }
+.agenda-status { padding: 7px 11px; border-radius: 999px; font-size: .78rem; text-transform: uppercase; }
+.agenda-status.scheduled { background: #59430f; color: #ffd46b; }
+.agenda-status.open { background: #103e2a; color: #70e7a6; }
+.agenda-status.closed { background: #4b1717; color: #ff8880; }
+.agenda-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 20px; }
+.agenda-fields label { display: grid; gap: 7px; color: var(--muted); font-weight: 800; }
+.agenda-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+.agenda-actions button { padding: 11px 15px; }
+.agenda-actions button:first-child { background: var(--red); }
+.agenda-actions button:last-child { border: 1px solid #3b4558; background: transparent; }
+.message.error { color: #ff8880; }
+
 @media (max-width: 650px) {
   header nav { display: none; }
   footer { align-items: flex-start; flex-direction: column; gap: 20px; }
@@ -34,4 +59,8 @@ header a:hover, footer a:hover { text-decoration: underline; }
   .other-polls > div > a { align-items: flex-start; flex-direction: column; }
   .other-polls > div > a span { text-align: left; }
   .quote-card > a { text-align: center; }
+  .agenda-dashboard .top, .agenda-card-heading, #agenda-login form { align-items: stretch; flex-direction: column; }
+  .agenda-fields { grid-template-columns: 1fr; }
+  .agenda-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .agenda-actions button { width: 100%; }
 }

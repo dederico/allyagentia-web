@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { campaignPhase } from "./schedule.js";
 
 function esc(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -15,7 +16,7 @@ function shareDescription(campaign, closesAt) {
 
 function shell(title, body, script = "", metadata = null) {
   const social = metadata ? `<meta name="description" content="${esc(metadata.description)}"><link rel="canonical" href="${esc(metadata.canonicalUrl)}"><meta property="og:type" content="website"><meta property="og:locale" content="es_MX"><meta property="og:url" content="${esc(metadata.canonicalUrl)}"><meta property="og:title" content="${esc(metadata.ogTitle)}"><meta property="og:description" content="${esc(metadata.ogDescription)}">${metadata.ogImage ? `<meta property="og:image" content="${esc(metadata.ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ""}<meta name="twitter:card" content="${esc(metadata.twitterCard)}"><meta name="twitter:title" content="${esc(metadata.ogTitle)}"><meta name="twitter:description" content="${esc(metadata.ogDescription)}">${metadata.ogImage ? `<meta name="twitter:image" content="${esc(metadata.ogImage)}">` : ""}` : "";
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${social}<link rel="stylesheet" href="/aguaincendio/app.css?v=20261202-4"><link rel="stylesheet" href="/aguaincendio/matchup.css?v=20261202-3"><link rel="stylesheet" href="/aguaincendio/survey-enhancements.css?v=20261202-2"></head><body>${body}${script ? `<script src="${script}" defer></script>` : ""}</body></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${social}<link rel="stylesheet" href="/aguaincendio/app.css?v=20261202-4"><link rel="stylesheet" href="/aguaincendio/matchup.css?v=20261202-3"><link rel="stylesheet" href="/aguaincendio/survey-enhancements.css?v=20261203-1"></head><body>${body}${script ? `<script src="${script}" defer></script>` : ""}</body></html>`;
 }
 
 const social = `<a href="https://www.facebook.com/AguaIncendioMX" rel="noopener" target="_blank">Facebook</a><a href="https://www.instagram.com/AguaIncendioMX" rel="noopener" target="_blank">Instagram</a><a href="https://www.tiktok.com/@AguaIncendioMX" rel="noopener" target="_blank">TikTok</a>`;
@@ -31,12 +32,14 @@ export function campaignPage(campaign) {
     intro: campaign.content?.intro ?? "Elige una opción. Guardamos únicamente conteos generales.",
     resultsEyebrow: campaign.content?.resultsEyebrow ?? "Resultados en tiempo real",
     resultsTitle: campaign.content?.resultsTitle ?? "Conteo general",
+    opensAt: campaign.content?.opensAt ?? "",
     closesAt: campaign.content?.closesAt ?? "",
     privacy: campaign.content?.privacy ?? "Un voto por dispositivo y encuesta. No solicitamos nombre, teléfono, ubicación ni cuentas sociales.",
     footer: campaign.content?.footer ?? "AguaIncendio · Datos agregados · Sin perfiles individuales"
   };
   const canonicalUrl = campaign.content?.canonicalUrl ?? `https://aguaincendio.mx/${campaign.slug}`;
   const socialDescription = campaign.content?.ogDescription ?? shareDescription(campaign, copy.closesAt);
+  const phase = campaignPhase(copy);
   const ogVersion = crypto.createHash("sha256").update(`${campaign.assetFingerprint}:${copy.h1}:${socialDescription}`).digest("hex").slice(0, 12);
   const metadata = {
     description: campaign.content?.metaDescription ?? copy.intro,
@@ -53,15 +56,25 @@ export function campaignPage(campaign) {
   const visual = campaign.videoPath
     ? `<section class="video-matchup candidates-${count}"><video src="${campaign.videoPath}" controls autoplay playsinline muted loop preload="auto" poster="/aguaincendio/logo.jpg"></video><button class="sound-toggle" type="button" aria-pressed="false">🔊 Activar sonido</button></section>`
     : `<section class="versus candidates-${count}">${cards}</section>`;
-  const ballot = campaign.candidates.map((candidate) => `<button data-key="${candidate.key}"><img src="${candidate.imagePath}" alt="Fotografía de ${esc(candidate.name)}"><span>Votar por ${esc(candidate.name)}</span></button>`).join("");
-  const countdown = copy.closesAt
-    ? `<section class="campaign-countdown" data-closes-at="${esc(copy.closesAt)}"><span>Cuenta regresiva</span><strong id="campaign-countdown">Calculando…</strong></section>`
+  const disabled = phase === "open" ? "" : " disabled";
+  const ballot = campaign.candidates.map((candidate) => `<button data-key="${candidate.key}"${disabled}><img src="${candidate.imagePath}" alt="Fotografía de ${esc(candidate.name)}"><span>Votar por ${esc(candidate.name)}</span></button>`).join("");
+  const initialCountdown = phase === "scheduled" ? "Calculando apertura…" : phase === "closed" ? "Sondeo cerrado" : "Calculando cierre…";
+  const countdown = copy.opensAt || copy.closesAt
+    ? `<section class="campaign-countdown" data-opens-at="${esc(copy.opensAt)}" data-closes-at="${esc(copy.closesAt)}" data-phase="${phase}"><span>${phase === "scheduled" ? "Apertura" : "Cuenta regresiva"}</span><strong id="campaign-countdown">${initialCountdown}</strong></section>`
     : "";
   return shell(
     campaign.content?.seoTitle ?? `${campaign.cityName} | AguaIncendio`,
-    `${header(esc(copy.headerLabel))}<main data-slug="${campaign.slug}" data-share-title="${esc(copy.h1)}" data-share-version="${ogVersion}" class="h1-${esc(copy.h1Size)}"><p class="eyebrow">${esc(copy.eyebrow)}</p><h1>${esc(copy.h1)}</h1><p class="lede">${esc(copy.intro)}</p>${countdown}${visual}<section class="ballot candidates-${count}">${ballot}</section><p id="status" aria-live="polite"></p><section class="live-results" id="live-results" aria-live="polite" hidden><div class="results-heading"><div><p class="eyebrow">${esc(copy.resultsEyebrow)}</p><h2>${esc(copy.resultsTitle)}</h2></div><strong id="result-total">Cargando…</strong></div><div id="public-results"></div><small>Los resultados son agregados y se actualizan automáticamente.</small></section><section class="post-vote" id="post-vote" hidden><a class="share-whatsapp" id="share-whatsapp" href="#" target="_blank" rel="noopener">Compártelo por WhatsApp</a><div class="survey-links"><a href="#otros-careos">Ver otros careos</a><a href="/">Ir a Aguaincendio</a></div><section class="other-polls" id="otros-careos"><p class="eyebrow">Más sondeos</p><h2>Ver otros careos</h2><div id="other-campaigns"><p>Buscando encuestas activas…</p></div></section><article class="quote-card"><div><p class="eyebrow">Encuestas cara a cara</p><h2>¿Quieres saber qué piensa de verdad tu municipio?</h2><p>Cotiza una encuesta cara a cara con AguaIncendio.</p></div><a href="/cont%C3%A1ctanos">Cotiza tu encuesta</a></article></section><aside><b>Privacidad</b><br>${esc(copy.privacy)}</aside></main><footer><span>${esc(copy.footer)}</span><nav aria-label="Redes sociales">${social}</nav></footer>`,
-    "/aguaincendio/survey.js?v=20261202-7",
+    `${header(esc(copy.headerLabel))}<main data-slug="${campaign.slug}" data-share-title="${esc(copy.h1)}" data-share-version="${ogVersion}" data-phase="${phase}" class="h1-${esc(copy.h1Size)}"><p class="eyebrow">${esc(copy.eyebrow)}</p><h1>${esc(copy.h1)}</h1><p class="lede">${esc(copy.intro)}</p>${countdown}${visual}<section class="ballot candidates-${count}">${ballot}</section><p id="status" aria-live="polite"></p><section class="live-results" id="live-results" aria-live="polite" hidden><div class="results-heading"><div><p class="eyebrow">${esc(copy.resultsEyebrow)}</p><h2>${esc(copy.resultsTitle)}</h2></div><strong id="result-total">Cargando…</strong></div><div id="public-results"></div><small>Los resultados son agregados y se actualizan automáticamente.</small></section><section class="post-vote" id="post-vote" hidden><a class="share-whatsapp" id="share-whatsapp" href="#" target="_blank" rel="noopener">Compártelo por WhatsApp</a><div class="survey-links"><a href="#otros-careos">Ver otros careos</a><a href="/">Ir a Aguaincendio</a></div><section class="other-polls" id="otros-careos"><p class="eyebrow">Más sondeos</p><h2>Ver otros careos</h2><div id="other-campaigns"><p>Buscando encuestas activas…</p></div></section><article class="quote-card"><div><p class="eyebrow">Encuestas cara a cara</p><h2>¿Quieres saber qué piensa de verdad tu municipio?</h2><p>Cotiza una encuesta cara a cara con AguaIncendio.</p></div><a href="/cont%C3%A1ctanos">Cotiza tu encuesta</a></article></section><aside><b>Privacidad</b><br>${esc(copy.privacy)}</aside></main><footer><span>${esc(copy.footer)}</span><nav aria-label="Redes sociales">${social}</nav></footer>`,
+    "/aguaincendio/survey.js?v=20261203-1",
     metadata
+  );
+}
+
+export function agendaDashboardPage() {
+  return shell(
+    "Agenda de careos | AguaIncendio",
+    `${header("AGENDA PRIVADA")}<main class="agenda-dashboard"><section id="agenda-login"><p class="eyebrow">Administración</p><h1>Agenda de careos</h1><form><input name="password" type="password" required autocomplete="current-password" placeholder="Contraseña"><button>Entrar</button></form><p class="message" aria-live="polite"></p></section><section id="agenda" hidden><div class="top"><div><p class="eyebrow">Programación automática</p><h1>Agenda de careos</h1></div><button id="agenda-refresh" type="button">Actualizar</button></div><p class="agenda-note">Las fechas se capturan en horario de Monterrey. Las páginas cambian automáticamente entre programada, abierta y cerrada.</p><div id="agenda-list"></div><p id="agenda-message" class="message" aria-live="polite"></p></section></main>`,
+    "/aguaincendio/agenda.js?v=20261203-1"
   );
 }
 
