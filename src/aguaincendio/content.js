@@ -2,6 +2,7 @@ const LIMITS = {
   headerLabel: 80,
   eyebrow: 100,
   h1: 180,
+  h1Size: 10,
   intro: 300,
   resultsEyebrow: 100,
   resultsTitle: 140,
@@ -22,6 +23,9 @@ export function validateContentPatch(input) {
     if (value === null) { content[key] = null; continue; }
     if (typeof value !== "string") return { valid: false, error: `${key} debe ser texto o null.` };
     const clean = value.trim();
+    if (key === "h1Size" && !["small", "medium", "large"].includes(clean)) {
+      return { valid: false, error: "h1Size debe ser small, medium o large." };
+    }
     if (!clean || clean.length > limit) return { valid: false, error: `${key} debe contener entre 1 y ${limit} caracteres.` };
     content[key] = clean;
   }

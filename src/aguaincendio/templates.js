@@ -3,7 +3,7 @@ function esc(value) {
 }
 
 function shell(title, body, script = "") {
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="stylesheet" href="/aguaincendio/app.css?v=20261202-3"><link rel="stylesheet" href="/aguaincendio/matchup.css?v=20261202-2"></head><body>${body}${script ? `<script src="${script}" defer></script>` : ""}</body></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="stylesheet" href="/aguaincendio/app.css?v=20261202-4"><link rel="stylesheet" href="/aguaincendio/matchup.css?v=20261202-2"></head><body>${body}${script ? `<script src="${script}" defer></script>` : ""}</body></html>`;
 }
 
 const header = (label) => `<header><img src="/aguaincendio/logo.jpg" alt="AguaIncendio"><span>${label}</span></header>`;
@@ -14,6 +14,7 @@ export function campaignPage(campaign) {
     headerLabel: campaign.content?.headerLabel ?? "SONDEO DEMOSTRATIVO",
     eyebrow: campaign.content?.eyebrow ?? campaign.cityName,
     h1: campaign.content?.h1 ?? "¿Quién representa mejor a tu comunidad?",
+    h1Size: campaign.content?.h1Size ?? "medium",
     intro: campaign.content?.intro ?? "Elige una opción. Guardamos únicamente conteos generales.",
     resultsEyebrow: campaign.content?.resultsEyebrow ?? "Resultados en tiempo real",
     resultsTitle: campaign.content?.resultsTitle ?? "Conteo general",
@@ -30,7 +31,7 @@ export function campaignPage(campaign) {
   const ballot = campaign.candidates.map((candidate) => `<button data-key="${candidate.key}">Votar por ${esc(candidate.name)}</button>`).join("");
   return shell(
     `${campaign.cityName} | AguaIncendio`,
-    `${header(esc(copy.headerLabel))}<main data-slug="${campaign.slug}"><p class="eyebrow">${esc(copy.eyebrow)}</p><h1>${esc(copy.h1)}</h1><p class="lede">${esc(copy.intro)}</p>${visual}<section class="ballot candidates-${count}">${ballot}</section><p id="status" aria-live="polite"></p><section class="live-results" aria-live="polite"><div class="results-heading"><div><p class="eyebrow">${esc(copy.resultsEyebrow)}</p><h2>${esc(copy.resultsTitle)}</h2></div><strong id="result-total">Cargando…</strong></div><div id="public-results"><p>Consultando resultados…</p></div><small>Los resultados son agregados y se actualizan automáticamente.</small></section><aside><b>Privacidad</b><br>${esc(copy.privacy)}</aside></main><footer>${esc(copy.footer)}</footer>`,
+    `${header(esc(copy.headerLabel))}<main data-slug="${campaign.slug}" class="h1-${esc(copy.h1Size)}"><p class="eyebrow">${esc(copy.eyebrow)}</p><h1>${esc(copy.h1)}</h1><p class="lede">${esc(copy.intro)}</p>${visual}<section class="ballot candidates-${count}">${ballot}</section><p id="status" aria-live="polite"></p><section class="live-results" aria-live="polite"><div class="results-heading"><div><p class="eyebrow">${esc(copy.resultsEyebrow)}</p><h2>${esc(copy.resultsTitle)}</h2></div><strong id="result-total">Cargando…</strong></div><div id="public-results"><p>Consultando resultados…</p></div><small>Los resultados son agregados y se actualizan automáticamente.</small></section><aside><b>Privacidad</b><br>${esc(copy.privacy)}</aside></main><footer>${esc(copy.footer)}</footer>`,
     "/aguaincendio/survey.js?v=20261202-2"
   );
 }

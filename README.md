@@ -49,7 +49,7 @@ las alertas permanecen desactivadas y la generación de videos continúa normalm
 
 Cada campaña conserva la plantilla general, pero puede sobrescribir textos sin modificar las demás.
 El endpoint usa el secreto `AGUAINCENDIO_SYNC_SECRET` y acepta `headerLabel`, `eyebrow`, `h1`,
-`intro`, `resultsEyebrow`, `resultsTitle`, `privacy` y `footer`:
+`h1Size` (`small`, `medium` o `large`), `intro`, `resultsEyebrow`, `resultsTitle`, `privacy` y `footer`:
 
 ```bash
 curl -X PATCH 'https://aguaincendio.mx/api/aguaincendio/system/campaigns/saltillo/content' \
