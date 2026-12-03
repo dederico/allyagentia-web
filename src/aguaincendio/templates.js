@@ -4,6 +4,15 @@ function esc(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
 
+function shareDescription(campaign, closesAt) {
+  const names = new Intl.ListFormat("es-MX", { style: "long", type: "disjunction" }).format(campaign.candidates.map((candidate) => candidate.name));
+  const match = String(closesAt || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!match) return `${names}. Vota y mira el resultado al instante.`;
+  const [, year, month, day, hour, minute] = match;
+  const weekday = new Intl.DateTimeFormat("es-MX", { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), 12)));
+  return `${names}. Vota antes del ${weekday} ${Number(day)} a las ${hour}:${minute}.`;
+}
+
 function shell(title, body, script = "", metadata = null) {
   const social = metadata ? `<meta name="description" content="${esc(metadata.description)}"><link rel="canonical" href="${esc(metadata.canonicalUrl)}"><meta property="og:type" content="website"><meta property="og:locale" content="es_MX"><meta property="og:url" content="${esc(metadata.canonicalUrl)}"><meta property="og:title" content="${esc(metadata.ogTitle)}"><meta property="og:description" content="${esc(metadata.ogDescription)}">${metadata.ogImage ? `<meta property="og:image" content="${esc(metadata.ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ""}<meta name="twitter:card" content="${esc(metadata.twitterCard)}"><meta name="twitter:title" content="${esc(metadata.ogTitle)}"><meta name="twitter:description" content="${esc(metadata.ogDescription)}">${metadata.ogImage ? `<meta name="twitter:image" content="${esc(metadata.ogImage)}">` : ""}` : "";
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${social}<link rel="stylesheet" href="/aguaincendio/app.css?v=20261202-4"><link rel="stylesheet" href="/aguaincendio/matchup.css?v=20261202-3"><link rel="stylesheet" href="/aguaincendio/survey-enhancements.css?v=20261202-2"></head><body>${body}${script ? `<script src="${script}" defer></script>` : ""}</body></html>`;
@@ -32,18 +41,18 @@ export function campaignPage(campaign) {
     description: campaign.content?.metaDescription ?? copy.intro,
     canonicalUrl,
     ogTitle: campaign.content?.ogTitle ?? copy.h1,
-    ogDescription: campaign.content?.ogDescription ?? copy.intro,
+    ogDescription: campaign.content?.ogDescription ?? shareDescription(campaign, copy.closesAt),
     ogImage: `https://aguaincendio.mx/api/aguaincendio/campaigns/${campaign.slug}/og.jpg?v=${ogVersion}`,
     twitterCard: campaign.content?.twitterCard ?? "summary_large_image"
   };
-  const articles = campaign.candidates.map((candidate) => `<article><img src="${candidate.imagePath}" alt="${esc(candidate.name)}"><h2>${esc(candidate.name)}</h2></article>`);
+  const articles = campaign.candidates.map((candidate) => `<article><img src="${candidate.imagePath}" alt="Fotografía de ${esc(candidate.name)}"><h2>${esc(candidate.name)}</h2></article>`);
   const cards = count === 2
     ? `${articles[0]}<strong aria-hidden="true">VS</strong>${articles[1]}`
     : `<strong aria-hidden="true">VS</strong>${articles.join("")}`;
   const visual = campaign.videoPath
     ? `<section class="video-matchup candidates-${count}"><video src="${campaign.videoPath}" controls autoplay playsinline muted loop preload="auto" poster="/aguaincendio/logo.jpg"></video><button class="sound-toggle" type="button" aria-pressed="false">🔊 Activar sonido</button></section>`
     : `<section class="versus candidates-${count}">${cards}</section>`;
-  const ballot = campaign.candidates.map((candidate) => `<button data-key="${candidate.key}"><img src="${candidate.imagePath}" alt=""><span>Votar por ${esc(candidate.name)}</span></button>`).join("");
+  const ballot = campaign.candidates.map((candidate) => `<button data-key="${candidate.key}"><img src="${candidate.imagePath}" alt="Fotografía de ${esc(candidate.name)}"><span>Votar por ${esc(candidate.name)}</span></button>`).join("");
   const countdown = copy.closesAt
     ? `<section class="campaign-countdown" data-closes-at="${esc(copy.closesAt)}"><span>Cuenta regresiva</span><strong id="campaign-countdown">Calculando…</strong></section>`
     : "";
