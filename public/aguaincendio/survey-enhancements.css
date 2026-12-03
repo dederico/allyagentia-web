@@ -6,10 +6,11 @@ header a:hover, footer a:hover { text-decoration: underline; }
 .ballot button { display: flex; align-items: center; gap: 12px; text-align: left; }
 .ballot button img { width: 54px; height: 54px; flex: 0 0 54px; object-fit: cover; border: 2px solid #fff8; border-radius: 50%; }
 
-.results-gate { max-width: 850px; margin: 46px auto 0; padding: 30px; border: 1px solid #2c3443; border-radius: 18px; background: #0e141e; }
-.results-gate b, .results-gate span { display: block; }
-.results-gate b { font-size: 1.4rem; }
-.results-gate span { margin-top: 8px; color: var(--muted); }
+.campaign-countdown { display: flex; width: min(620px, 100%); margin: -12px auto 34px; padding: 16px 22px; align-items: center; justify-content: space-between; gap: 20px; border: 1px solid #edbb6266; border-radius: 14px; background: #151923; }
+.campaign-countdown span { color: var(--muted); font-size: .9rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.campaign-countdown strong { color: var(--gold); font-size: clamp(1.05rem, 3vw, 1.35rem); font-variant-numeric: tabular-nums; }
+.campaign-countdown.urgent { border-color: #ef443399; background: #281111; }
+.campaign-countdown.urgent strong { color: #ff675b; }
 
 .post-vote { max-width: 850px; margin: 22px auto 0; }
 .share-whatsapp { display: block; padding: 17px 22px; border-radius: 12px; background: #1fa855; color: #fff; text-decoration: none; font-size: 1.05rem; font-weight: 900; }
@@ -29,6 +30,7 @@ header a:hover, footer a:hover { text-decoration: underline; }
   header nav { display: none; }
   footer { align-items: flex-start; flex-direction: column; gap: 20px; }
   .survey-links, .quote-card { grid-template-columns: 1fr; }
+  .campaign-countdown { align-items: flex-start; flex-direction: column; gap: 6px; text-align: left; }
   .other-polls > div > a { align-items: flex-start; flex-direction: column; }
   .other-polls > div > a span { text-align: left; }
   .quote-card > a { text-align: center; }

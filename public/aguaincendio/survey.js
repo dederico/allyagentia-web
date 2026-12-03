@@ -6,9 +6,10 @@ const resultTotal = document.querySelector("#result-total");
 const video = document.querySelector(".video-matchup video");
 const soundToggle = document.querySelector(".sound-toggle");
 const liveResults = document.querySelector("#live-results");
-const resultsGate = document.querySelector("#results-gate");
 const postVote = document.querySelector("#post-vote");
-let resultsUnlocked = false;
+const countdownBox = document.querySelector(".campaign-countdown");
+const countdown = document.querySelector("#campaign-countdown");
+let resultsLoaded = false;
 
 function source() {
   const value = new URLSearchParams(location.search).get("src")?.toLowerCase();
@@ -22,23 +23,16 @@ function escapeHtml(value) {
 async function loadResults() {
   try {
     const response = await fetch(`/api/aguaincendio/campaigns/${slug}/results`, { cache: "no-store" });
-    if (response.status === 403) {
-      resultsGate.hidden = false;
-      liveResults.hidden = true;
-      postVote.hidden = true;
-      return false;
-    }
     if (!response.ok) throw new Error();
     const data = await response.json();
-    resultsUnlocked = true;
-    resultsGate.hidden = true;
+    resultsLoaded = true;
     liveResults.hidden = false;
     postVote.hidden = false;
     resultTotal.textContent = `${data.totalVotes.toLocaleString("es-MX")} ${data.totalVotes === 1 ? "voto" : "votos"}`;
     results.innerHTML = data.candidates.map((candidate) => `<article class="row"><b>${escapeHtml(candidate.name)}</b><span class="bar"><i style="width:${candidate.percentage}%"></i></span><span>${candidate.count.toLocaleString("es-MX")} · ${candidate.percentage}%</span></article>`).join("");
     return true;
   } catch {
-    if (resultsUnlocked && !results.children.length) results.innerHTML = "<p>No pudimos actualizar los resultados en este momento.</p>";
+    if (resultsLoaded && !results.children.length) results.innerHTML = "<p>No pudimos actualizar los resultados en este momento.</p>";
     return false;
   }
 }
@@ -64,6 +58,36 @@ function configureShare() {
   link.href = `https://wa.me/?text=${encodeURIComponent(`Vota aquí: ${cleanUrl}`)}`;
 }
 
+function configureCountdown() {
+  if (!countdownBox || !countdown) return;
+  const closesAt = Date.parse(countdownBox.dataset.closesAt || "");
+  if (!Number.isFinite(closesAt)) {
+    countdownBox.hidden = true;
+    return;
+  }
+  const update = () => {
+    const remaining = Math.max(0, closesAt - Date.now());
+    if (!remaining) {
+      countdown.textContent = "Sondeo cerrado";
+      countdownBox.classList.add("urgent", "closed");
+      document.querySelectorAll("[data-key]").forEach((button) => { button.disabled = true; });
+      return false;
+    }
+    const totalSeconds = Math.floor(remaining / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor(totalSeconds % 86400 / 3600);
+    const minutes = Math.floor(totalSeconds % 3600 / 60);
+    const seconds = totalSeconds % 60;
+    const clock = [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
+    countdown.textContent = `Cierra en ${days ? `${days} ${days === 1 ? "día" : "días"} ` : ""}${clock}`;
+    countdownBox.classList.toggle("urgent", remaining <= 86400000);
+    return true;
+  };
+  if (update()) {
+    const timer = setInterval(() => { if (!update()) clearInterval(timer); }, 1000);
+  }
+}
+
 if (slug) {
   if (video && soundToggle) {
     video.muted = true;
@@ -84,9 +108,10 @@ if (slug) {
     });
   }
   configureShare();
+  configureCountdown();
   loadOtherCampaigns();
   loadResults();
-  setInterval(() => { if (!document.hidden && resultsUnlocked) loadResults(); }, 3000);
+  setInterval(() => { if (!document.hidden && resultsLoaded) loadResults(); }, 3000);
   fetch(`/api/aguaincendio/campaigns/${slug}/traffic`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -107,6 +132,10 @@ if (slug) {
       if (response.status === 409) {
         status.textContent = data.error || "Este dispositivo ya registró un voto en esta encuesta.";
         await loadResults();
+        return;
+      }
+      if (response.status === 410) {
+        status.textContent = data.error || "Este sondeo ya cerró.";
         return;
       }
       if (!response.ok) throw new Error();

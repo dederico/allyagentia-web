@@ -13,6 +13,7 @@ const LIMITS = {
   twitterCard: 40,
   resultsEyebrow: 100,
   resultsTitle: 140,
+  closesAt: 64,
   privacy: 400,
   footer: 180
 };
@@ -35,6 +36,9 @@ export function validateContentPatch(input) {
     }
     if (key === "twitterCard" && !["summary", "summary_large_image"].includes(clean)) {
       return { valid: false, error: "twitterCard debe ser summary o summary_large_image." };
+    }
+    if (key === "closesAt" && (!Number.isFinite(Date.parse(clean)) || !/[zZ]|[+-]\d{2}:\d{2}$/.test(clean))) {
+      return { valid: false, error: "closesAt debe ser una fecha ISO 8601 con zona horaria." };
     }
     if (["canonicalUrl", "ogImage"].includes(key)) {
       try { if (new URL(clean).protocol !== "https:") throw new Error(); }
