@@ -15,7 +15,7 @@ const header = (label) => `<header><a class="header-brand" href="/" aria-label="
 export function campaignPage(campaign) {
   const count = campaign.candidates.length;
   const copy = {
-    headerLabel: campaign.content?.headerLabel ?? "SONDEO DEMOSTRATIVO",
+    headerLabel: campaign.content?.headerLabel ?? "SONDEO ABIERTO",
     eyebrow: campaign.content?.eyebrow ?? campaign.cityName,
     h1: campaign.content?.h1 ?? "¿Quién representa mejor a tu comunidad?",
     h1Size: campaign.content?.h1Size ?? "medium",
