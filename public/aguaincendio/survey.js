@@ -61,8 +61,7 @@ function configureShare() {
   const link = document.querySelector("#share-whatsapp");
   if (!link) return;
   const cleanUrl = `${location.origin}/${encodeURIComponent(slug)}?src=whatsapp`;
-  const title = main?.dataset.shareTitle || "Participa en este sondeo";
-  link.href = `https://wa.me/?text=${encodeURIComponent(`${title}\n\nVota aquí: ${cleanUrl}`)}`;
+  link.href = `https://wa.me/?text=${encodeURIComponent(`Vota aquí: ${cleanUrl}`)}`;
 }
 
 if (slug) {
