@@ -36,12 +36,13 @@ export function campaignPage(campaign) {
     footer: campaign.content?.footer ?? "AguaIncendio · Datos agregados · Sin perfiles individuales"
   };
   const canonicalUrl = campaign.content?.canonicalUrl ?? `https://aguaincendio.mx/${campaign.slug}`;
-  const ogVersion = crypto.createHash("sha256").update(`${campaign.assetFingerprint}:${copy.h1}`).digest("hex").slice(0, 12);
+  const socialDescription = campaign.content?.ogDescription ?? shareDescription(campaign, copy.closesAt);
+  const ogVersion = crypto.createHash("sha256").update(`${campaign.assetFingerprint}:${copy.h1}:${socialDescription}`).digest("hex").slice(0, 12);
   const metadata = {
     description: campaign.content?.metaDescription ?? copy.intro,
     canonicalUrl,
     ogTitle: campaign.content?.ogTitle ?? copy.h1,
-    ogDescription: campaign.content?.ogDescription ?? shareDescription(campaign, copy.closesAt),
+    ogDescription: socialDescription,
     ogImage: `https://aguaincendio.mx/api/aguaincendio/campaigns/${campaign.slug}/og.jpg?v=${ogVersion}`,
     twitterCard: campaign.content?.twitterCard ?? "summary_large_image"
   };
@@ -58,8 +59,8 @@ export function campaignPage(campaign) {
     : "";
   return shell(
     campaign.content?.seoTitle ?? `${campaign.cityName} | AguaIncendio`,
-    `${header(esc(copy.headerLabel))}<main data-slug="${campaign.slug}" data-share-title="${esc(copy.h1)}" class="h1-${esc(copy.h1Size)}"><p class="eyebrow">${esc(copy.eyebrow)}</p><h1>${esc(copy.h1)}</h1><p class="lede">${esc(copy.intro)}</p>${countdown}${visual}<section class="ballot candidates-${count}">${ballot}</section><p id="status" aria-live="polite"></p><section class="live-results" id="live-results" aria-live="polite" hidden><div class="results-heading"><div><p class="eyebrow">${esc(copy.resultsEyebrow)}</p><h2>${esc(copy.resultsTitle)}</h2></div><strong id="result-total">Cargando…</strong></div><div id="public-results"></div><small>Los resultados son agregados y se actualizan automáticamente.</small></section><section class="post-vote" id="post-vote" hidden><a class="share-whatsapp" id="share-whatsapp" href="#" target="_blank" rel="noopener">Compártelo por WhatsApp</a><div class="survey-links"><a href="#otros-careos">Ver otros careos</a><a href="/">Ir a Aguaincendio</a></div><section class="other-polls" id="otros-careos"><p class="eyebrow">Más sondeos</p><h2>Ver otros careos</h2><div id="other-campaigns"><p>Buscando encuestas activas…</p></div></section><article class="quote-card"><div><p class="eyebrow">Encuestas cara a cara</p><h2>¿Quieres saber qué piensa de verdad tu municipio?</h2><p>Cotiza una encuesta cara a cara con AguaIncendio.</p></div><a href="/cont%C3%A1ctanos">Cotiza tu encuesta</a></article></section><aside><b>Privacidad</b><br>${esc(copy.privacy)}</aside></main><footer><span>${esc(copy.footer)}</span><nav aria-label="Redes sociales">${social}</nav></footer>`,
-    "/aguaincendio/survey.js?v=20261202-6",
+    `${header(esc(copy.headerLabel))}<main data-slug="${campaign.slug}" data-share-title="${esc(copy.h1)}" data-share-version="${ogVersion}" class="h1-${esc(copy.h1Size)}"><p class="eyebrow">${esc(copy.eyebrow)}</p><h1>${esc(copy.h1)}</h1><p class="lede">${esc(copy.intro)}</p>${countdown}${visual}<section class="ballot candidates-${count}">${ballot}</section><p id="status" aria-live="polite"></p><section class="live-results" id="live-results" aria-live="polite" hidden><div class="results-heading"><div><p class="eyebrow">${esc(copy.resultsEyebrow)}</p><h2>${esc(copy.resultsTitle)}</h2></div><strong id="result-total">Cargando…</strong></div><div id="public-results"></div><small>Los resultados son agregados y se actualizan automáticamente.</small></section><section class="post-vote" id="post-vote" hidden><a class="share-whatsapp" id="share-whatsapp" href="#" target="_blank" rel="noopener">Compártelo por WhatsApp</a><div class="survey-links"><a href="#otros-careos">Ver otros careos</a><a href="/">Ir a Aguaincendio</a></div><section class="other-polls" id="otros-careos"><p class="eyebrow">Más sondeos</p><h2>Ver otros careos</h2><div id="other-campaigns"><p>Buscando encuestas activas…</p></div></section><article class="quote-card"><div><p class="eyebrow">Encuestas cara a cara</p><h2>¿Quieres saber qué piensa de verdad tu municipio?</h2><p>Cotiza una encuesta cara a cara con AguaIncendio.</p></div><a href="/cont%C3%A1ctanos">Cotiza tu encuesta</a></article></section><aside><b>Privacidad</b><br>${esc(copy.privacy)}</aside></main><footer><span>${esc(copy.footer)}</span><nav aria-label="Redes sociales">${social}</nav></footer>`,
+    "/aguaincendio/survey.js?v=20261202-7",
     metadata
   );
 }

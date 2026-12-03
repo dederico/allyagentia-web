@@ -54,7 +54,9 @@ async function loadOtherCampaigns() {
 function configureShare() {
   const link = document.querySelector("#share-whatsapp");
   if (!link) return;
-  const cleanUrl = `${location.origin}/${encodeURIComponent(slug)}?src=whatsapp`;
+  const query = new URLSearchParams({ src: "whatsapp" });
+  if (main?.dataset.shareVersion) query.set("v", main.dataset.shareVersion);
+  const cleanUrl = `${location.origin}/${encodeURIComponent(slug)}?${query}`;
   link.href = `https://wa.me/?text=${encodeURIComponent(`Vota aquí: ${cleanUrl}`)}`;
 }
 
