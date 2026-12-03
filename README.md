@@ -45,6 +45,22 @@ Para SMTP por el puerto 587 usa `AGUAINCENDIO_SMTP_SECURE=false`. El correo incl
 error, hora y enlaces a la campaña y al dashboard. Si falta cualquiera de los secretos esenciales,
 las alertas permanecen desactivadas y la generación de videos continúa normalmente.
 
+### Contenido particular por ciudad
+
+Cada campaña conserva la plantilla general, pero puede sobrescribir textos sin modificar las demás.
+El endpoint usa el secreto `AGUAINCENDIO_SYNC_SECRET` y acepta `headerLabel`, `eyebrow`, `h1`,
+`intro`, `resultsEyebrow`, `resultsTitle`, `privacy` y `footer`:
+
+```bash
+curl -X PATCH 'https://aguaincendio.mx/api/aguaincendio/system/campaigns/saltillo/content' \
+  -H 'Authorization: Bearer TU_AGUAINCENDIO_SYNC_SECRET' \
+  -H 'Content-Type: application/json' \
+  --data '{"h1":"Una pregunta especial para Saltillo","intro":"Este texto sólo aparece en Saltillo."}'
+```
+
+Envía `null` para volver al texto general, por ejemplo `{"h1":null}`. Para consultar las
+sobrescrituras actuales, usa `GET` sobre la misma dirección con el mismo encabezado de autorización.
+
 ## Enlaces por canal
 
 Cada TinyURL puede apuntar a una de estas direcciones:

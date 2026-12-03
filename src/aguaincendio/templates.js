@@ -10,6 +10,16 @@ const header = (label) => `<header><img src="/aguaincendio/logo.jpg" alt="AguaIn
 
 export function campaignPage(campaign) {
   const count = campaign.candidates.length;
+  const copy = {
+    headerLabel: campaign.content?.headerLabel ?? "SONDEO DEMOSTRATIVO",
+    eyebrow: campaign.content?.eyebrow ?? campaign.cityName,
+    h1: campaign.content?.h1 ?? "¿Quién representa mejor a tu comunidad?",
+    intro: campaign.content?.intro ?? "Elige una opción. Guardamos únicamente conteos generales.",
+    resultsEyebrow: campaign.content?.resultsEyebrow ?? "Resultados en tiempo real",
+    resultsTitle: campaign.content?.resultsTitle ?? "Conteo general",
+    privacy: campaign.content?.privacy ?? "Un voto por dispositivo y encuesta. No solicitamos nombre, teléfono, ubicación ni cuentas sociales.",
+    footer: campaign.content?.footer ?? "AguaIncendio · Datos agregados · Sin perfiles individuales"
+  };
   const articles = campaign.candidates.map((candidate) => `<article><img src="${candidate.imagePath}" alt="${esc(candidate.name)}"><h2>${esc(candidate.name)}</h2></article>`);
   const cards = count === 2
     ? `${articles[0]}<strong aria-hidden="true">VS</strong>${articles[1]}`
@@ -20,7 +30,7 @@ export function campaignPage(campaign) {
   const ballot = campaign.candidates.map((candidate) => `<button data-key="${candidate.key}">Votar por ${esc(candidate.name)}</button>`).join("");
   return shell(
     `${campaign.cityName} | AguaIncendio`,
-    `${header("SONDEO DEMOSTRATIVO")}<main data-slug="${campaign.slug}"><p class="eyebrow">${esc(campaign.cityName)}</p><h1>¿Quién representa mejor a tu comunidad?</h1><p class="lede">Elige una opción. Guardamos únicamente conteos generales.</p>${visual}<section class="ballot candidates-${count}">${ballot}</section><p id="status" aria-live="polite"></p><section class="live-results" aria-live="polite"><div class="results-heading"><div><p class="eyebrow">Resultados en tiempo real</p><h2>Conteo general</h2></div><strong id="result-total">Cargando…</strong></div><div id="public-results"><p>Consultando resultados…</p></div><small>Los resultados son agregados y se actualizan automáticamente.</small></section><aside><b>Privacidad</b><br>Un voto por dispositivo y encuesta. No solicitamos nombre, teléfono, ubicación ni cuentas sociales.</aside></main><footer>AguaIncendio · Datos agregados · Sin perfiles individuales</footer>`,
+    `${header(esc(copy.headerLabel))}<main data-slug="${campaign.slug}"><p class="eyebrow">${esc(copy.eyebrow)}</p><h1>${esc(copy.h1)}</h1><p class="lede">${esc(copy.intro)}</p>${visual}<section class="ballot candidates-${count}">${ballot}</section><p id="status" aria-live="polite"></p><section class="live-results" aria-live="polite"><div class="results-heading"><div><p class="eyebrow">${esc(copy.resultsEyebrow)}</p><h2>${esc(copy.resultsTitle)}</h2></div><strong id="result-total">Cargando…</strong></div><div id="public-results"><p>Consultando resultados…</p></div><small>Los resultados son agregados y se actualizan automáticamente.</small></section><aside><b>Privacidad</b><br>${esc(copy.privacy)}</aside></main><footer>${esc(copy.footer)}</footer>`,
     "/aguaincendio/survey.js?v=20261202-2"
   );
 }
