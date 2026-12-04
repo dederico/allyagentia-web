@@ -6,7 +6,7 @@ function clean(value) {
 
 function failureType(reason) {
   const value = clean(reason).toLowerCase();
-  if (/429|rate.?limit|quota|resource.?exhausted/.test(value)) return "Cuota o límite de Gemini";
+  if (/402|429|rate.?limit|quota|resource.?exhausted|payment.?required|prepayment|credits|billing/.test(value)) return "Créditos, cuota o facturación de Gemini";
   if (/401|403|api.?key|unauthorized|permission/.test(value)) return "Credenciales o permisos";
   if (/safety|moderation|policy|blocked|likeness/.test(value)) return "Revisión de seguridad de Gemini";
   if (/timeout|timed.?out|socket|network|fetch failed/.test(value)) return "Conexión o tiempo de espera";
@@ -47,7 +47,7 @@ export class EmailNotifier {
     await this.transport.sendMail({
       from: this.config.alertEmailFrom || this.config.smtpUser,
       to: this.config.alertEmailTo,
-      subject: `[AguaIncendio] Falló el video de ${clean(cityName)}`,
+      subject: `[AguaIncendio] ${type}: ${clean(cityName)}`,
       text: [
         "No se pudo generar el video de AguaIncendio.",
         "",
