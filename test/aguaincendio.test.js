@@ -109,14 +109,14 @@ test("agenda campañas y aplica apertura y cierre automáticos", async (context)
   const agendaData=await (await fetch(`${origin}/api/aguaincendio/admin/schedule`,{headers:{cookie}})).json(); assert.equal(agendaData.campaigns[0].phase,"closed");
 });
 
-test("conserva portada, contacto, blog y artículos de AguaIncendio", async (context) => {
+test("publica el nuevo sitio de AguaIncendio y conserva las rutas dinámicas", async (context) => {
   const store=new AguaMemoryStore(1); const config={production:false,publicOrigin:"http://127.0.0.1",adminPasswordHash:"",sessionSecret:"",syncSecret:"",autoGenerateVideo:false};
   const app=createAguaApp({config,store,robot:{async sync(){return{};}}}); const server=app.listen(0,"127.0.0.1"); context.after(()=>server.close()); await once(server,"listening"); const origin=`http://127.0.0.1:${server.address().port}`;
-  const home=await fetch(`${origin}/`); assert.equal(home.status,200); assert.match(await home.text(),/Convertimos datos, territorio y narrativa/);
-  const contact=await fetch(`${origin}/cont%C3%A1ctanos`); assert.equal(contact.status,200); assert.match(await contact.text(),/alfonso\.robledo@aguaincendio\.mx/);
-  const blog=await fetch(`${origin}/blog`); assert.equal(blog.status,200); assert.match(await blog.text(),/estructura territorial existe realmente/i);
-  const article=await fetch(`${origin}/blog/f/${encodeURIComponent("¿cómo-saber-si-tu-encuesta-sirve")}`); assert.equal(article.status,200); assert.match(await article.text(),/No todas las encuestas/);
-  const booking=await fetch(`${origin}/ola/services/hablemos-de-lo-que-necesitas`,{redirect:"manual"}); assert.equal(booking.status,302); assert.equal(booking.headers.get("location"),"/cont%C3%A1ctanos");
+  const home=await fetch(`${origin}/`); assert.equal(home.status,200); const homeHtml=await home.text(); assert.match(homeHtml,/Medimos\. Leemos\. Movilizamos\. Ganamos\./); assert.match(homeHtml,/id="featured-careo"/); assert.match(homeHtml,/Así se ve el campo/);
+  for(const [path,text] of [["/careos","El dato se mueve en tiempo real"],["/encuestas","Lo que Nuevo León contesta"],["/termometro-nl","La temperatura de Nuevo León"],["/servicios","Del dato a la urna"],["/analisis","El dato solo no gana"],["/contacto","contacto@aguaincendio.mx"],["/aviso-de-privacidad","Aviso de privacidad"],["/careos/reglas","Reglas de participación"]]) { const response=await fetch(`${origin}${path}`); assert.equal(response.status,200,path); assert.match(await response.text(),new RegExp(text),path); }
+  const legacyContact=await fetch(`${origin}/cont%C3%A1ctanos`,{redirect:"manual"}); assert.equal(legacyContact.status,302); assert.equal(legacyContact.headers.get("location"),"/contacto");
+  const blog=await fetch(`${origin}/blog`,{redirect:"manual"}); assert.equal(blog.status,302); assert.equal(blog.headers.get("location"),"/analisis");
+  const booking=await fetch(`${origin}/ola/services/hablemos-de-lo-que-necesitas`,{redirect:"manual"}); assert.equal(booking.status,302); assert.equal(booking.headers.get("location"),"/contacto");
 });
 
 test("enruta los dominios de AguaIncendio y conserva la ruta de campaña", () => {
