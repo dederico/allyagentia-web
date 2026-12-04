@@ -116,6 +116,7 @@ test("publica el nuevo sitio de AguaIncendio y conserva las rutas dinámicas", a
   for(const [path,text] of [["/careos","El dato se mueve en tiempo real"],["/encuestas","Lo que Nuevo León contesta"],["/termometro-nl","La temperatura de Nuevo León"],["/servicios","Del dato a la urna"],["/analisis","El dato solo no gana"],["/contacto","contacto@aguaincendio.mx"],["/aviso-de-privacidad","Aviso de privacidad"],["/careos/reglas","Reglas de participación"]]) { const response=await fetch(`${origin}${path}`); assert.equal(response.status,200,path); assert.match(await response.text(),new RegExp(text),path); }
   const legacyContact=await fetch(`${origin}/cont%C3%A1ctanos`,{redirect:"manual"}); assert.equal(legacyContact.status,302); assert.equal(legacyContact.headers.get("location"),"/contacto");
   const blog=await fetch(`${origin}/blog`,{redirect:"manual"}); assert.equal(blog.status,302); assert.equal(blog.headers.get("location"),"/analisis");
+  const oldSlug=await fetch(`${origin}/gobernatura?src=whatsapp`,{redirect:"manual"}); assert.equal(oldSlug.status,308); assert.equal(oldSlug.headers.get("location"),"/gubernatura?src=whatsapp");
   const booking=await fetch(`${origin}/ola/services/hablemos-de-lo-que-necesitas`,{redirect:"manual"}); assert.equal(booking.status,302); assert.equal(booking.headers.get("location"),"/contacto");
 });
 
@@ -145,11 +146,11 @@ test("listener detecta archivos renombrados y conserva sus votos", async () => {
     {id:"a",name:"Félix Arratia.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"Héctor García.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"Mariana Rodríguez.png",mimeType:"image/png",md5Checksum:"3"}
   ]:[{id:"a",name:"felix.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"hector.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"mariana.png",mimeType:"image/png",md5Checksum:"3"}];},async download(id){return Buffer.from(`image-${id}`);}};
   const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:false},store,drive,video:null});
-  assert.deepEqual((await robot.sync()).processed,["gobernatura"]); await store.setVideo("gobernatura",Buffer.from("previous-video")); assert.equal(await store.incrementVote("gobernatura","mariana","voter-one"),"recorded");
-  corrected=true; assert.deepEqual((await robot.sync()).processed,["gobernatura"]);
-  const campaign=await store.getCampaign("gobernatura"); assert.deepEqual(campaign.candidates.map((item)=>item.name),["Félix Arratia","Héctor García","Mariana Rodríguez"]);
-  assert.equal(campaign.videoStatus,"pending"); assert.equal(campaign.hasVideo,true); assert.equal((await store.getVideo("gobernatura")).bytes.toString(),"previous-video");
-  const results=await store.getPublicResults("gobernatura"); assert.equal(results.totalVotes,1); assert.equal(results.candidates.find((item)=>item.key==="mariana-rodriguez").count,1);
+  assert.deepEqual((await robot.sync()).processed,["gubernatura"]); await store.setVideo("gubernatura",Buffer.from("previous-video")); assert.equal(await store.incrementVote("gubernatura","mariana","voter-one"),"recorded");
+  corrected=true; assert.deepEqual((await robot.sync()).processed,["gubernatura"]);
+  const campaign=await store.getCampaign("gubernatura"); assert.deepEqual(campaign.candidates.map((item)=>item.name),["Félix Arratia","Héctor García","Mariana Rodríguez"]);
+  assert.equal(campaign.videoStatus,"pending"); assert.equal(campaign.hasVideo,true); assert.equal((await store.getVideo("gubernatura")).bytes.toString(),"previous-video");
+  const results=await store.getPublicResults("gubernatura"); assert.equal(results.totalVotes,1); assert.equal(results.candidates.find((item)=>item.key==="mariana-rodriguez").count,1);
 });
 
 test("listener reintenta un video fallido aunque las imágenes no cambien", async () => {
@@ -170,7 +171,22 @@ test("listener no solicita video de Gemini cuando falta la clave", async () => {
   ];},async download(id){return Buffer.from(`image-${id}`);}};
   const video={async generate(){attempts+=1;return Buffer.from("montage");}};
   const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true},store,drive,video});
-  const result=await robot.sync(); assert.deepEqual(result.processed,["gobernatura"]); assert.deepEqual(result.generated,[]); assert.equal(attempts,0); assert.equal((await store.getCampaign("gobernatura")).videoStatus,"pending");
+  const result=await robot.sync(); assert.deepEqual(result.processed,["gubernatura"]); assert.deepEqual(result.generated,[]); assert.equal(attempts,0); assert.equal((await store.getCampaign("gubernatura")).videoStatus,"pending");
+});
+
+test("actualiza Gobernatura a Gubernatura sin regenerar el video", async () => {
+  const store=new AguaMemoryStore(1); const candidates=[
+    {key:"1-felix-arratia",name:"Félix Arratia",fileId:"a",sourceName:"1_Félix Arratia.png",mimeType:"image/png",imageData:Buffer.from("a"),order:0},
+    {key:"2-mariana-rodriguez",name:"Mariana Rodríguez",fileId:"b",sourceName:"2_Mariana Rodríguez.png",mimeType:"image/png",imageData:Buffer.from("b"),order:1},
+    {key:"3-hector-garcia",name:"Héctor García",fileId:"c",sourceName:"3_Héctor García.png",mimeType:"image/png",imageData:Buffer.from("c"),order:2}
+  ];
+  await store.upsertCampaign({slug:"gubernatura",cityName:"Gubernatura",folderId:"folder",assetFingerprint:"fingerprint-anterior",candidates});
+  await store.setVideo("gubernatura",Buffer.from("video-existente"));
+  let generations=0; const drive={async list(id){return id==="root"?[{id:"folder",name:"Gobernatura",mimeType:"application/vnd.google-apps.folder"}]:candidates.map((item)=>({id:item.fileId,name:item.sourceName,mimeType:item.mimeType,md5Checksum:item.fileId}));},async download(id){return Buffer.from(id);}};
+  const video={async generate(){generations+=1;return Buffer.from("video-nuevo");}};
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video});
+  const result=await robot.sync(); assert.deepEqual(result.processed,["gubernatura"]); assert.deepEqual(result.generated,[]); assert.equal(generations,0);
+  const campaign=await store.getCampaign("gubernatura"); assert.equal(campaign.videoStatus,"ready"); assert.equal((await store.getVideo("gubernatura")).bytes.toString(),"video-existente");
 });
 
 test("avisa una sola vez por el mismo fallo y confirma la recuperación", async () => {

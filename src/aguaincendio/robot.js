@@ -24,10 +24,12 @@ export class AguaRobot {
         else { if(current.videoStatus==="ready"&&current.videoAlertKey)await this.#notifyRecovery(current); report.unchanged.push(campaign.slug); }
         continue;
       }
+      const identityOnly=Boolean(current?.hasVideo&&current.folderId===campaign.folderId&&sameCandidateMetadata(current,campaign));
       for(const candidate of campaign.candidates) candidate.imageData=await this.drive.download(candidate.fileId);
       campaign.logoData=logo?await this.drive.download(logo.id):await fs.readFile(LOGO_PATH); campaign.logoMime=logo?.mimeType||"image/jpeg";
       const result=await this.store.upsertCampaign(campaign); report.processed.push(campaign.slug);
-      if(result.changed&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}
+      if(identityOnly){await this.store.setVideoStatus(campaign.slug,"ready");}
+      else if(result.changed&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}
     } catch(error) { report.failed.push({folder:folder.name,reason:error.message}); }
     return report;
   }

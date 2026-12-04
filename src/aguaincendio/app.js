@@ -22,6 +22,7 @@ export function createAguaApp({config,store,robot}) { const app=express(); app.s
   app.get("/analisis",(_req,res)=>res.type("html").send(analysisPage()));
   app.get("/contacto",(_req,res)=>res.type("html").send(contactPage()));
   app.get("/aviso-de-privacidad",(_req,res)=>res.type("html").send(privacyPage()));
+  app.get(["/gobernatura","/gobernatura_dashboard","/gobernatura/dashboard"],(req,res)=>res.redirect(308,req.originalUrl.replace(/^\/gobernatura/,"/gubernatura")));
   app.get(["/contactanos","/cont%C3%A1ctanos","/contáctanos"],(_req,res)=>res.redirect(302,"/contacto"));
   app.get(["/blog","/blog/f/:slug"],(_req,res)=>res.redirect(302,"/analisis"));
   app.get(["/m/login","/m/reset","/m/create","/m/create-account","/ola/services/hablemos-de-lo-que-necesitas"],(_req,res)=>res.redirect(302,"/contacto"));

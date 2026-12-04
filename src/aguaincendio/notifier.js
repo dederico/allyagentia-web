@@ -4,6 +4,15 @@ function clean(value) {
   return String(value || "").replace(/[\r\n]+/g, " ").trim();
 }
 
+function failureType(reason) {
+  const value = clean(reason).toLowerCase();
+  if (/429|rate.?limit|quota|resource.?exhausted/.test(value)) return "Cuota o límite de Gemini";
+  if (/401|403|api.?key|unauthorized|permission/.test(value)) return "Credenciales o permisos";
+  if (/safety|moderation|policy|blocked|likeness/.test(value)) return "Revisión de seguridad de Gemini";
+  if (/timeout|timed.?out|socket|network|fetch failed/.test(value)) return "Conexión o tiempo de espera";
+  return "Error de generación";
+}
+
 function campaignLinks(config, slug) {
   const origin = String(config.publicOrigin || "https://aguaincendio.mx").replace(/\/$/, "");
   return {
@@ -15,6 +24,12 @@ function campaignLinks(config, slug) {
 export class EmailNotifier {
   constructor(config) {
     this.config = config;
+    this.missingConfig = [
+      ["AGUAINCENDIO_ALERT_EMAIL_TO", config.alertEmailTo],
+      ["AGUAINCENDIO_SMTP_HOST", config.smtpHost],
+      ["AGUAINCENDIO_SMTP_USER", config.smtpUser],
+      ["AGUAINCENDIO_SMTP_PASSWORD", config.smtpPassword]
+    ].filter(([, value]) => !value).map(([name]) => name);
     this.enabled = Boolean(config.alertEmailTo && config.smtpHost && config.smtpUser && config.smtpPassword);
     this.transport = this.enabled ? nodemailer.createTransport({
       host: config.smtpHost,
@@ -28,6 +43,7 @@ export class EmailNotifier {
 
   async videoFailed({ slug, cityName, reason, occurredAt }) {
     const links = campaignLinks(this.config, slug);
+    const type = failureType(reason);
     await this.transport.sendMail({
       from: this.config.alertEmailFrom || this.config.smtpUser,
       to: this.config.alertEmailTo,
@@ -37,6 +53,7 @@ export class EmailNotifier {
         "",
         `Ciudad: ${clean(cityName)}`,
         `Hora: ${occurredAt}`,
+        `Tipo: ${type}`,
         `Error: ${clean(reason)}`,
         `Campaña: ${links.campaign}`,
         `Dashboard: ${links.dashboard}`,

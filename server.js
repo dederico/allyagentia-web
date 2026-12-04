@@ -19,13 +19,15 @@ let aguaApp = null;
 
 if (config.aguaincendio.enabled) {
   const aguaConfig = { ...config.aguaincendio, production: config.production };
+  const notifier = new EmailNotifier(aguaConfig);
+  if (!notifier.enabled) console.warn("AguaIncendio: alertas de video desactivadas; faltan", notifier.missingConfig);
   aguaStore = await createAguaStore(config);
   aguaRobot = new AguaRobot({
     config: aguaConfig,
     store: aguaStore,
     drive: new DriveClient(aguaConfig.driveApiKey),
     video: new GeminiVideoClient({ apiKey: aguaConfig.geminiApiKey, model: aguaConfig.geminiModel }),
-    notifier: new EmailNotifier(aguaConfig)
+    notifier
   });
   aguaApp = createAguaApp({ config: aguaConfig, store: aguaStore, robot: aguaRobot });
 }
