@@ -8,9 +8,10 @@ import { globalRateLimit } from "../rate-limit.js";
 import { validateContentPatch, validateScheduleOrder, validateSchedulePatch } from "./content.js";
 import { renderCampaignOg } from "./og-image.js";
 import { campaignPhase, publicSchedule } from "./schedule.js";
+import { createSiteProxy } from "./site-proxy.js";
 const SOURCES=new Set(["facebook","instagram","x","tiktok","whatsapp","direct","unknown"]);
 function exact(body,keys){if(!body||typeof body!=="object"||Array.isArray(body))return false;const actual=Object.keys(body).sort(),expected=[...keys].sort();return actual.length===expected.length&&actual.every((key,index)=>key===expected[index]);}
-export function createAguaApp({config,store,robot}) { const app=express(); app.set("trust proxy",1); app.use(helmet({contentSecurityPolicy:{directives:{imgSrc:["'self'","data:","https://img1.wsimg.com","https://i.vimeocdn.com"],frameSrc:["'self'","https://player.vimeo.com"],fontSrc:["'self'","https://fonts.gstatic.com"],mediaSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'","https://fonts.googleapis.com"],upgradeInsecureRequests:config.production?[]:null}}})); app.use(express.json({limit:"16kb"})); app.use("/aguaincendio",express.static(new URL("../../public/aguaincendio",import.meta.url).pathname,{maxAge:"1h"}));
+export function createAguaApp({config,store,robot,siteFetch}) { const app=express(); app.set("trust proxy",1); const siteProxy=createSiteProxy({origin:config.siteOrigin,publicOrigin:config.publicOrigin,store,fetchImpl:siteFetch}); if(siteProxy)app.use(siteProxy); app.use(helmet({contentSecurityPolicy:{directives:{imgSrc:["'self'","data:","https://img1.wsimg.com","https://i.vimeocdn.com"],frameSrc:["'self'","https://player.vimeo.com"],fontSrc:["'self'","https://fonts.gstatic.com"],mediaSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'","https://fonts.googleapis.com"],upgradeInsecureRequests:config.production?[]:null}}})); app.use(express.json({limit:"16kb"})); app.use("/aguaincendio",express.static(new URL("../../public/aguaincendio",import.meta.url).pathname,{maxAge:"1h"}));
   app.get("/health",(_req,res)=>res.json({ok:true,product:"aguaincendio",storage:store.kind}));
   app.get("/",(_req,res)=>res.type("html").send(homePage()));
   app.get("/careos",(_req,res)=>res.type("html").send(careosPage()));

@@ -25,6 +25,17 @@ se guardan en PostgreSQL para sobrevivir reinicios del servicio gratuito sin con
 Service ni un disco persistente. El dominio no debe apuntarse a Render hasta conservar o migrar
 la portada actual de GoDaddy.
 
+### Frontend sincronizado con Lovable
+
+En producción, las páginas institucionales se sirven desde el despliegue oficial de
+`dederico/term-metro-pol-tico-nl`. Así, cada publicación de `main` en Lovable aparece en
+`aguaincendio.mx` sin copiar archivos ni reemplazar este backend. Las campañas dinámicas, sus
+dashboards, `/api/aguaincendio`, videos y datos siguen resolviéndose localmente en este servicio.
+
+El origen predeterminado es `https://termometro-politico-nuevo-leon.lovable.app`. Puede cambiarse
+con `AGUAINCENDIO_SITE_ORIGIN` o desactivarse con `AGUAINCENDIO_SITE_ORIGIN=off`; en ese caso se
+usa el frontend local de respaldo.
+
 ### Alertas de video
 
 El robot puede enviar un correo cuando Gemini no logra generar un video y otro cuando el reintento

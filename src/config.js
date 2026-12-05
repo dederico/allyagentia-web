@@ -16,6 +16,9 @@ export function loadConfig(env = process.env) {
     aguaincendio: {
       enabled: env.AGUAINCENDIO_ENABLED === "true",
       publicOrigin: env.AGUAINCENDIO_PUBLIC_ORIGIN || "https://aguaincendio.mx",
+      siteOrigin: env.AGUAINCENDIO_SITE_ORIGIN === "off"
+        ? ""
+        : env.AGUAINCENDIO_SITE_ORIGIN || (production ? "https://termometro-politico-nuevo-leon.lovable.app" : ""),
       driveRootFolderId: env.AGUAINCENDIO_DRIVE_ROOT_FOLDER_ID || "1FZANqRL06drxCPE09V_yfYRsp93NEQ_T",
       driveApiKey: env.AGUAINCENDIO_DRIVE_API_KEY || "",
       geminiApiKey: env.AGUAINCENDIO_GEMINI_API_KEY || "",

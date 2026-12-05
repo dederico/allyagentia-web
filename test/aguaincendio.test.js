@@ -120,6 +120,21 @@ test("publica el nuevo sitio de AguaIncendio y conserva las rutas dinámicas", a
   const booking=await fetch(`${origin}/ola/services/hablemos-de-lo-que-necesitas`,{redirect:"manual"}); assert.equal(booking.status,302); assert.equal(booking.headers.get("location"),"/contacto");
 });
 
+test("usa Lovable como frontend automático y conserva campañas y APIs locales", async (context) => {
+  const store=new AguaMemoryStore(1); await store.upsertCampaign({slug:"santiago",cityName:"Santiago",folderId:"city",assetFingerprint:"proxy",candidates:[
+    {key:"ana",name:"Ana",fileId:"a",sourceName:"ana.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
+    {key:"beto",name:"Beto",fileId:"b",sourceName:"beto.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
+  ]});
+  const calls=[]; const lovableOrigin="https://termometro-politico-nuevo-leon.lovable.app";
+  const siteFetch=async(url)=>{calls.push(String(url));return new Response(`<!doctype html><html><head><link rel="canonical" href="${lovableOrigin}/"><meta property="og:url" content="${lovableOrigin}/"></head><body><h1>Último diseño de Lovable</h1></body></html>`,{headers:{"content-type":"text/html; charset=utf-8"}});};
+  const config={production:true,publicOrigin:"https://aguaincendio.mx",siteOrigin:lovableOrigin,adminPasswordHash:"",sessionSecret:"",syncSecret:"",autoGenerateVideo:false};
+  const app=createAguaApp({config,store,robot:{async sync(){return{};}},siteFetch}); const server=app.listen(0,"127.0.0.1"); context.after(()=>server.close()); await once(server,"listening"); const origin=`http://127.0.0.1:${server.address().port}`;
+  const home=await fetch(`${origin}/`); assert.equal(home.status,200); const homeHtml=await home.text(); assert.match(homeHtml,/Último diseño de Lovable/); assert.doesNotMatch(homeHtml,/termometro-politico-nuevo-leon\.lovable\.app/); assert.match(homeHtml,/https:\/\/aguaincendio\.mx/);
+  const campaign=await fetch(`${origin}/santiago`); assert.equal(campaign.status,200); assert.match(await campaign.text(),/Santiago/);
+  const health=await fetch(`${origin}/health`); assert.equal(health.status,200); assert.equal((await health.json()).product,"aguaincendio");
+  assert.deepEqual(calls,[`${lovableOrigin}/`]);
+});
+
 test("enruta los dominios de AguaIncendio y conserva la ruta de campaña", () => {
   assert.equal(isAguaHost("aguaincendio.mx"), true);
   assert.equal(isAguaHost("www.aguaincendio.com.mx"), true);
