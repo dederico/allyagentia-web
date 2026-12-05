@@ -21,6 +21,17 @@ export class AguaMemoryStore {
   constructor(threshold = 20) { this.kind = "memory"; this.threshold = threshold; this.campaigns = new Map(); this.content = new Map(); this.votes = new Map(); this.voters = new Set(); this.traffic = new Map(); }
   async getCampaign(slug) { const item = this.campaigns.get(slug); return item && item.status !== "paused" ? structuredClone({ ...item, content: this.content.get(slug)||{}, logoData: undefined, videoData: undefined, hasVideo: Boolean(item.videoData), videoPath: item.videoData ? `/api/aguaincendio/campaigns/${item.slug}/video` : null, candidates: item.candidates.map(({ imageData, ...candidate }) => ({...candidate,imagePath:`/api/aguaincendio/campaigns/${item.slug}/images/${candidate.key}`})) }) : null; }
   async listCampaigns() { return (await Promise.all([...this.campaigns.keys()].map((slug) => this.getCampaign(slug)))).filter(Boolean); }
+  async findCampaignSlugByFolderId(folderId) { return [...this.campaigns].find(([,item])=>item.folderId===folderId)?.[0]||null; }
+  async renameCampaign(oldSlug,newSlug,cityName) {
+    const item=this.campaigns.get(oldSlug); if(!item)return false;
+    if(oldSlug!==newSlug&&this.campaigns.has(newSlug))throw new Error(`La URL ${newSlug} ya pertenece a otra campaña.`);
+    this.campaigns.delete(oldSlug); this.campaigns.set(newSlug,{...item,slug:newSlug,cityName,status:"active"});
+    const content=this.content.get(oldSlug); if(content){const nextContent={...content};if(content.canonicalUrl===`https://aguaincendio.mx/${oldSlug}`)nextContent.canonicalUrl=`https://aguaincendio.mx/${newSlug}`;this.content.delete(oldSlug);this.content.set(newSlug,nextContent);}
+    for(const [id,count] of [...this.votes])if(id.startsWith(`${oldSlug}|`)){this.votes.delete(id);this.votes.set(`${newSlug}${id.slice(oldSlug.length)}`,count);}
+    for(const id of [...this.voters])if(id.startsWith(`${oldSlug}|`)){this.voters.delete(id);this.voters.add(`${newSlug}${id.slice(oldSlug.length)}`);}
+    for(const [id,count] of [...this.traffic]){const [day,slug,source]=id.split("|");if(slug===oldSlug){this.traffic.delete(id);this.traffic.set(`${day}|${newSlug}|${source}`,count);}}
+    return true;
+  }
   async upsertCampaign(campaign) { const prior = this.campaigns.get(campaign.slug); const changed = !prior || prior.assetFingerprint !== campaign.assetFingerprint; for (const item of campaign.candidates) { const previous=prior?.candidates.find((candidate)=>candidate.fileId===item.fileId); if(previous&&previous.key!==item.key){const oldId=`${campaign.slug}|${previous.key}`,newId=`${campaign.slug}|${item.key}`,count=this.votes.get(oldId)||0;if(count)this.votes.set(newId,(this.votes.get(newId)||0)+count);this.votes.delete(oldId);} } this.campaigns.set(campaign.slug, { ...campaign, status: "active", videoStatus: changed ? "pending" : prior?.videoStatus || "pending", videoData: prior?.videoData||null, generationError: changed ? null : prior?.generationError, videoAlertKey: prior?.videoAlertKey || null }); return { changed }; }
   async archiveCampaign(slug) { const item=this.campaigns.get(slug); if(!item||item.status==="paused")return false; item.status="paused"; return true; }
   async generationAssets(slug) { const item = this.campaigns.get(slug); return item && item.status !== "paused" ? { campaign: await this.getCampaign(slug), references: [...item.candidates.map((candidate) => ({ bytes: candidate.imageData, mimeType: candidate.mimeType })), { bytes: item.logoData, mimeType: item.logoMime }] } : null; }
@@ -50,6 +61,32 @@ export class AguaPostgresStore {
       candidates: candidates.rows.map((item) => ({ key: item.candidate_key, name: item.display_name, fileId: item.source_file_id, sourceName: item.source_filename, mimeType: item.mime_type, order: item.display_order, imagePath: `/api/aguaincendio/campaigns/${row.slug}/images/${item.candidate_key}` })) };
   }
   async listCampaigns() { const result=await this.pool.query("SELECT slug FROM agua_campaigns WHERE status='active' ORDER BY city_name"); return Promise.all(result.rows.map((row)=>this.getCampaign(row.slug))); }
+  async findCampaignSlugByFolderId(folderId) { const result=await this.pool.query("SELECT slug FROM agua_campaigns WHERE drive_folder_id=$1",[folderId]); return result.rowCount?result.rows[0].slug:null; }
+  async renameCampaign(oldSlug,newSlug,cityName) {
+    const client=await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const original=await client.query("SELECT * FROM agua_campaigns WHERE slug=$1 FOR UPDATE",[oldSlug]);
+      if(!original.rowCount){await client.query("ROLLBACK");return false;}
+      if(oldSlug===newSlug){await client.query("UPDATE agua_campaigns SET city_name=$2,status='active',updated_at=NOW() WHERE slug=$1",[oldSlug,cityName]);await client.query("COMMIT");return true;}
+      const collision=await client.query("SELECT 1 FROM agua_campaigns WHERE slug=$1",[newSlug]);
+      if(collision.rowCount)throw new Error(`La URL ${newSlug} ya pertenece a otra campaña.`);
+      const row=original.rows[0],temporaryFolderId=`${row.drive_folder_id}:renaming:${Date.now()}`;
+      await client.query("UPDATE agua_campaigns SET drive_folder_id=$2 WHERE slug=$1",[oldSlug,temporaryFolderId]);
+      await client.query(`INSERT INTO agua_campaigns(slug,city_name,drive_folder_id,asset_fingerprint,status,video_status,video_data,video_mime,logo_data,logo_mime,generation_error,created_at,updated_at,video_alert_key)
+        SELECT $2,$3,$4,asset_fingerprint,'active',video_status,video_data,video_mime,logo_data,logo_mime,generation_error,created_at,NOW(),video_alert_key FROM agua_campaigns WHERE slug=$1`,[oldSlug,newSlug,cityName,row.drive_folder_id]);
+      await client.query(`INSERT INTO agua_candidates(campaign_slug,candidate_key,display_name,source_file_id,source_filename,mime_type,image_data,display_order)
+        SELECT $2,candidate_key,display_name,source_file_id,source_filename,mime_type,image_data,display_order FROM agua_candidates WHERE campaign_slug=$1`,[oldSlug,newSlug]);
+      await client.query("INSERT INTO agua_vote_totals(campaign_slug,candidate_key,count) SELECT $2,candidate_key,count FROM agua_vote_totals WHERE campaign_slug=$1",[oldSlug,newSlug]);
+      await client.query("INSERT INTO agua_voter_receipts(campaign_slug,voter_hash,candidate_key,created_at) SELECT $2,voter_hash,candidate_key,created_at FROM agua_voter_receipts WHERE campaign_slug=$1",[oldSlug,newSlug]);
+      await client.query("INSERT INTO agua_traffic_totals(day,campaign_slug,source,count) SELECT day,$2,source,count FROM agua_traffic_totals WHERE campaign_slug=$1",[oldSlug,newSlug]);
+      await client.query(`INSERT INTO agua_campaign_content(campaign_slug,content,updated_at)
+        SELECT $2,CASE WHEN content->>'canonicalUrl'=$3 THEN jsonb_set(content,'{canonicalUrl}',to_jsonb($4::text),true) ELSE content END,NOW()
+        FROM agua_campaign_content WHERE campaign_slug=$1`,[oldSlug,newSlug,`https://aguaincendio.mx/${oldSlug}`,`https://aguaincendio.mx/${newSlug}`]);
+      await client.query("DELETE FROM agua_campaigns WHERE slug=$1",[oldSlug]);
+      await client.query("COMMIT"); return true;
+    } catch(error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
+  }
   async archiveCampaign(slug) { const result=await this.pool.query("UPDATE agua_campaigns SET status='paused',updated_at=NOW() WHERE slug=$1 AND status='active' RETURNING slug",[slug]); return result.rowCount===1; }
   async upsertCampaign(campaign) {
     const client = await this.pool.connect();

@@ -72,7 +72,7 @@ test("rutas AguaIncendio registran votos agregados y protegen dashboard", async 
   await store.setVideo("santiago",Buffer.from("video"));
   const password="secreta"; const config={production:false,publicOrigin:"http://127.0.0.1",adminPasswordHash:passwordHash(password),sessionSecret:"session-secret",syncSecret:"sync",autoGenerateVideo:false};
   const app=createAguaApp({config,store,robot:{async sync(){return{processed:[]};},async generate(){return{status:"ready"};}}}); const server=app.listen(0,"127.0.0.1"); context.after(()=>server.close()); await once(server,"listening"); const origin=`http://127.0.0.1:${server.address().port}`;config.publicOrigin=origin;
-  const page=await fetch(`${origin}/santiago`); assert.equal(page.status,200); const voterCookie=page.headers.get("set-cookie").split(";")[0]; const html=await page.text(); assert.match(html,/poster="\/aguaincendio\/logo\.jpg"/); assert.match(html,/<video[^>]+autoplay[^>]+muted/); assert.match(html,/class="sound-toggle"/); assert.match(html,/SONDEO ABIERTO/); assert.doesNotMatch(html,/SONDEO DEMOSTRATIVO/); assert.match(html,/property="og:description" content="Juan Perez, Pedro Fernandez o Sofia Martinez\. Vota y mira el resultado al instante\."/); assert.match(html,/data-share-version="[a-f0-9]{12}"/); assert.doesNotMatch(html,/Vota para ver el resultado/); assert.match(html,/alt="Fotografía de Juan Perez"/); assert.match(html,/alt="Fotografía de Pedro Fernandez"/); assert.match(html,/alt="Fotografía de Sofia Martinez"/); assert.match(html,/Compártelo por WhatsApp/); assert.match(html,/AguaIncendioMX/); assert.doesNotMatch(html,/video-names/); assert.equal((html.match(/data-key=/g)||[]).length,3);
+  const page=await fetch(`${origin}/santiago`); assert.equal(page.status,200); const voterCookie=page.headers.get("set-cookie").split(";")[0]; const html=await page.text(); assert.match(html,/poster="\/aguaincendio\/logo\.jpg"/); assert.match(html,/<video[^>]+autoplay[^>]+muted/); assert.match(html,/class="sound-toggle"/); assert.match(html,/SONDEO ABIERTO/); assert.doesNotMatch(html,/SONDEO DEMOSTRATIVO/); assert.match(html,/property="og:description" content="Juan Perez, Pedro Fernandez o Sofia Martinez\. Vota y mira el resultado al instante\."/); assert.match(html,/data-share-version="[a-f0-9]{12}"/); assert.doesNotMatch(html,/Vota para ver el resultado/); assert.match(html,/alt="Fotografía de Juan Perez"/); assert.match(html,/alt="Fotografía de Pedro Fernandez"/); assert.match(html,/alt="Fotografía de Sofia Martinez"/); assert.match(html,/Compártelo por WhatsApp/); assert.match(html,/¿Quieres saber qué piensan de verdad tus electores\?/); assert.match(html,/AguaIncendioMX/); assert.doesNotMatch(html,/video-names/); assert.equal((html.match(/data-key=/g)||[]).length,3);
   assert.equal((await fetch(`${origin}/api/aguaincendio/system/campaigns/santiago/content`,{method:"PATCH",headers:{authorization:"Bearer incorrecto","content-type":"application/json"},body:JSON.stringify({h1:"Título privado"})})).status,401);
   const contentUpdate=await fetch(`${origin}/api/aguaincendio/system/campaigns/santiago/content`,{method:"PATCH",headers:{authorization:"Bearer sync","content-type":"application/json"},body:JSON.stringify({h1:"Una pregunta especial para Santiago",h1Size:"small",intro:"Este texto sólo aparece en Santiago.",seoTitle:"Santiago especial | AguaIncendio",metaDescription:"Descripción social de Santiago.",ogTitle:"Título social de Santiago",ogDescription:"Descripción Open Graph.",ogImage:"https://aguaincendio.mx/aguaincendio/og-santiago.jpg",twitterCard:"summary_large_image",closesAt:"2099-12-13T23:59:00-06:00"})}); assert.equal(contentUpdate.status,200);
   const customized=await fetch(`${origin}/santiago`); const customizedHtml=await customized.text(); assert.match(customizedHtml,/Una pregunta especial para Santiago/); assert.match(customizedHtml,/class="h1-small"/); assert.match(customizedHtml,/Este texto sólo aparece en Santiago/); assert.match(customizedHtml,/class="campaign-countdown"/); assert.match(customizedHtml,/data-opens-at=""/); assert.match(customizedHtml,/data-closes-at="2099-12-13T23:59:00-06:00"/); assert.match(customizedHtml,/<title>Santiago especial \| AguaIncendio<\/title>/); assert.match(customizedHtml,/property="og:title" content="Título social de Santiago"/); assert.match(customizedHtml,/property="og:image" content="https:\/\/aguaincendio\.mx\/api\/aguaincendio\/campaigns\/santiago\/og\.jpg\?v=[a-f0-9]{12}"/);
@@ -120,6 +120,7 @@ test("agenda campañas y aplica apertura y cierre automáticos", async (context)
   const closed=await fetch(`${origin}/api/aguaincendio/admin/saltillo/schedule`,{method:"PATCH",headers:scheduleHeaders,body:JSON.stringify({opensAt:null,closesAt:"2000-01-02T09:00:00-06:00"})}); assert.equal(closed.status,200); assert.equal((await closed.json()).campaign.phase,"closed");
   assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/saltillo/results`)).status,200);
   const closedVote=await fetch(`${origin}/api/aguaincendio/campaigns/saltillo/votes`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({candidateKey:"ana"})}); assert.equal(closedVote.status,410);
+  assert.deepEqual((await (await fetch(`${origin}/api/aguaincendio/campaigns`)).json()).campaigns,[]);
   const agendaData=await (await fetch(`${origin}/api/aguaincendio/admin/schedule`,{headers:{cookie}})).json(); assert.equal(agendaData.campaigns[0].phase,"closed");
 });
 
@@ -189,6 +190,27 @@ test("listener detecta archivos renombrados y conserva sus votos", async () => {
   const campaign=await store.getCampaign("gubernatura"); assert.deepEqual(campaign.candidates.map((item)=>item.name),["Félix Arratia","Héctor García","Mariana Rodríguez"]);
   assert.equal(campaign.videoStatus,"pending"); assert.equal(campaign.hasVideo,true); assert.equal((await store.getVideo("gubernatura")).bytes.toString(),"previous-video");
   const results=await store.getPublicResults("gubernatura"); assert.equal(results.totalVotes,1); assert.equal(results.candidates.find((item)=>item.key==="mariana-rodriguez").count,1);
+});
+
+test("listener migra el endpoint al renombrar una carpeta y conserva sus datos", async () => {
+  const store=new AguaMemoryStore(1); let folderName="Santa Catarina_PRIAN";
+  const drive={async list(id){return id==="root"?[{id:"stable-folder",name:folderName,mimeType:"application/vnd.google-apps.folder"}]:[
+    {id:"a",name:"Fernando Margain.png",mimeType:"image/png",md5Checksum:"1"},
+    {id:"b",name:"Lorena De La Garza.png",mimeType:"image/png",md5Checksum:"2"}
+  ];},async download(id){return Buffer.from(`image-${id}`);}};
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:false},store,drive,video:null});
+  assert.deepEqual((await robot.sync()).processed,["santa-catarina-prian"]);
+  await store.setVideo("santa-catarina-prian",Buffer.from("existing-video"));
+  await store.updateCampaignContent("santa-catarina-prian",{h1:"Careo local",canonicalUrl:"https://aguaincendio.mx/santa-catarina-prian",closesAt:"2099-12-31T23:59:00-06:00"});
+  assert.equal(await store.incrementVote("santa-catarina-prian","fernando-margain","voter-one"),"recorded");
+  await store.incrementTraffic("santa-catarina-prian","whatsapp","2026-12-05");
+  folderName="Monterrey_PRIAN";
+  const renamed=await robot.sync(); assert.deepEqual(renamed.renamed,[{from:"santa-catarina-prian",to:"monterrey-prian"}]); assert.deepEqual(renamed.generated,[]);
+  assert.equal(await store.getCampaign("santa-catarina-prian"),null);
+  const campaign=await store.getCampaign("monterrey-prian"); assert.equal(campaign.cityName,"Monterrey PRIAN"); assert.equal(campaign.content.h1,"Careo local"); assert.equal(campaign.content.canonicalUrl,"https://aguaincendio.mx/monterrey-prian"); assert.equal(campaign.videoStatus,"ready");
+  assert.equal((await store.getVideo("monterrey-prian")).bytes.toString(),"existing-video");
+  assert.equal((await store.getPublicResults("monterrey-prian")).totalVotes,1); assert.equal((await store.getSummary("monterrey-prian")).totalVisits,1);
+  assert.equal(await store.incrementVote("monterrey-prian","lorena-de-la-garza","voter-one"),"duplicate");
 });
 
 test("listener reintenta un video fallido aunque las imágenes no cambien", async () => {

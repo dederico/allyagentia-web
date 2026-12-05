@@ -13,11 +13,12 @@ export class AguaRobot {
   constructor({config,store,drive,video,notifier=null}) { this.config=config;this.store=store;this.drive=drive;this.video=video;this.notifier=notifier;this.running=null; }
   async sync() { if(this.running)return this.running; this.running=this.#sync().finally(()=>{this.running=null;}); return this.running; }
   async #sync() {
-    const root=await this.drive.list(this.config.driveRootFolderId); const rootLogo=root.find(isLogo)||null; const report={processed:[],generated:[],unchanged:[],invalid:[],failed:[],notifications:{emailEnabled:Boolean(this.notifier?.enabled)}}; const slugs=new Set();
+    const root=await this.drive.list(this.config.driveRootFolderId); const rootLogo=root.find(isLogo)||null; const report={processed:[],generated:[],renamed:[],unchanged:[],invalid:[],failed:[],notifications:{emailEnabled:Boolean(this.notifier?.enabled)}}; const slugs=new Set();
     for(const folder of root.filter((item)=>item.mimeType===FOLDER)) try {
       const validation=validateFolder(folder,await this.drive.list(folder.id)); if(!validation.valid){report.invalid.push({folder:folder.name,reason:validation.reason});continue;}
       const campaign=validation.campaign; if(slugs.has(campaign.slug)){report.invalid.push({folder:folder.name,reason:"Otra carpeta produce la misma URL."});continue;} slugs.add(campaign.slug);
-      const logo=campaign.logo||rootLogo; campaign.assetFingerprint=fingerprint(campaign,logo); const current=await this.store.getCampaign(campaign.slug);
+      const logo=campaign.logo||rootLogo; campaign.assetFingerprint=fingerprint(campaign,logo); let current=await this.store.getCampaign(campaign.slug);
+      if(!current){const previousSlug=await this.store.findCampaignSlugByFolderId(campaign.folderId);if(previousSlug&&previousSlug!==campaign.slug){await this.store.renameCampaign(previousSlug,campaign.slug,campaign.cityName);report.renamed.push({from:previousSlug,to:campaign.slug});current=await this.store.getCampaign(campaign.slug);}}
       const unchanged=current?.assetFingerprint===campaign.assetFingerprint||(current?.assetFingerprint===legacyFingerprint(campaign,logo)&&sameCandidateMetadata(current,campaign));
       if(unchanged){
         if(current.videoStatus!=="ready"&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}

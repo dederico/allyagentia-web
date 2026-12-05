@@ -56,7 +56,7 @@ async function loadOtherCampaigns() {
     const response = await fetch("/api/aguaincendio/campaigns", { cache: "no-store" });
     if (!response.ok) throw new Error();
     const data = await response.json();
-    const others = data.campaigns.filter((campaign) => campaign.slug !== slug);
+    const others = data.campaigns.filter((campaign) => campaign.slug !== slug && campaign.phase === "open");
     container.innerHTML = others.length
       ? others.map((campaign) => `<a href="/${encodeURIComponent(campaign.slug)}"><b>${escapeHtml(campaign.cityName)}</b><span>${escapeHtml(campaign.title)}</span></a>`).join("")
       : "<p>Pronto habrá más careos disponibles.</p>";
