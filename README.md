@@ -74,6 +74,18 @@ curl -X PATCH 'https://aguaincendio.mx/api/aguaincendio/system/campaigns/saltill
 Envía `null` para volver al texto general, por ejemplo `{"h1":null}`. Para consultar las
 sobrescrituras actuales, usa `GET` sobre la misma dirección con el mismo encabezado de autorización.
 
+Para retirar una campaña, primero elimina o mueve a la papelera su carpeta de Drive y después
+archívala con el mismo secreto. El archivado es reversible y conserva sus votos, imágenes y video;
+si la carpeta reaparece, el robot la reactiva:
+
+```bash
+curl -X DELETE 'https://aguaincendio.mx/api/aguaincendio/system/campaigns/parras' \
+  -H 'Authorization: Bearer TU_AGUAINCENDIO_SYNC_SECRET'
+```
+
+Los nombres reservados por el sitio institucional (por ejemplo `servicios`, `contacto`, `careos`
+o `admin`) se rechazan como carpetas de campaña para evitar que una encuesta tape una página.
+
 ## Enlaces por canal
 
 Cada TinyURL puede apuntar a una de estas direcciones:

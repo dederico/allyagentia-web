@@ -1,3 +1,5 @@
+import { slugify } from "./naming.js";
+
 const LOCAL_PREFIXES = [
   "/aguaincendio",
   "/api/aguaincendio"
@@ -68,6 +70,17 @@ function rewriteHtml(html, sourceOrigin, publicOrigin) {
   return html.split(sourceOrigin).join(publicOrigin);
 }
 
+function unavailable(request, response) {
+  response.set("Cache-Control", "no-store");
+  response.set("Retry-After", "60");
+  if (!request.accepts("html")) return response.status(503).type("text").send("Servicio temporalmente no disponible.");
+  return response.status(503).type("html").send(`<!doctype html>
+<html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>AguaIncendio · Servicio temporalmente no disponible</title>
+<style>html{color-scheme:dark}body{margin:0;background:#111214;color:#f4efe6;font:18px/1.6 system-ui,sans-serif;display:grid;min-height:100vh;place-items:center}main{max-width:42rem;padding:3rem;text-align:center}img{width:110px;height:auto}h1{font-size:clamp(2rem,7vw,4rem);line-height:1.05}p{color:#c5c1b9}a{display:inline-block;margin-top:1rem;padding:.8rem 1.2rem;border-radius:.5rem;background:#e4492e;color:white;text-decoration:none;font-weight:700}</style></head>
+<body><main><img src="/aguaincendio/logo.jpg" alt="AguaIncendio"><h1>Volvemos en un momento</h1><p>El sitio público está temporalmente fuera de servicio. Las campañas, votos y resultados existentes permanecen protegidos.</p><a href="/">Reintentar</a></main></body></html>`);
+}
+
 export function createSiteProxy({ origin, publicOrigin, store, fetchImpl = fetch }) {
   const sourceOrigin = normalizedOrigin(origin);
   const canonicalOrigin = normalizedOrigin(publicOrigin) || "https://aguaincendio.mx";
@@ -89,7 +102,7 @@ export function createSiteProxy({ origin, publicOrigin, store, fetchImpl = fetch
 
       if (upstream.status >= 500) {
         console.error("AguaIncendio frontend respondió", upstream.status, target.pathname);
-        return next();
+        return unavailable(request, response);
       }
 
       copyResponseHeaders(upstream, response, sourceOrigin, canonicalOrigin);
@@ -101,9 +114,8 @@ export function createSiteProxy({ origin, publicOrigin, store, fetchImpl = fetch
       }
       return response.send(Buffer.from(await upstream.arrayBuffer()));
     } catch (error) {
-      console.error("AguaIncendio frontend no disponible; usando respaldo local", error.message);
-      return next();
+      console.error("AguaIncendio frontend no disponible", error.message);
+      return unavailable(request, response);
     }
   };
 }
-import { slugify } from "./naming.js";

@@ -23,6 +23,17 @@ test("convierte una carpeta de Drive en campaña", () => {
   assert.equal(result.valid,true); assert.equal(result.campaign.slug,"santiago"); assert.deepEqual(result.campaign.candidates.map((item)=>item.name),["Juan Perez","Pedro Fernandez","Sofia Martinez"]);
 });
 
+test("protege rutas del sitio y normaliza nombres de carpetas", () => {
+  const files=[
+    {id:"a",name:"ana.jpg",mimeType:"image/jpeg"},
+    {id:"b",name:"beto.png",mimeType:"image/png"}
+  ];
+  const reserved=validateFolder({id:"reserved",name:"servicios"},files);
+  assert.equal(reserved.valid,false); assert.match(reserved.reason,/reservado/);
+  const campaign=validateFolder({id:"city",name:"Santa Catarina_MC"},files);
+  assert.equal(campaign.valid,true); assert.equal(campaign.campaign.slug,"santa-catarina-mc"); assert.equal(campaign.campaign.cityName,"Santa Catarina MC");
+});
+
 test("acepta campañas de cuatro personas", () => {
   const result=validateFolder({id:"city",name:"Saltillo"},[
     {id:"a",name:"01_ana.jpg",mimeType:"image/jpeg"},
@@ -78,6 +89,9 @@ test("rutas AguaIncendio registran votos agregados y protegen dashboard", async 
   const response=await fetch(`${origin}/api/aguaincendio/admin/santiago/summary`,{headers:{cookie}}); const data=await response.json(); assert.equal(data.totalVotes,1);assert.equal(data.totalVisits,1);
   const statusResponse=await fetch(`${origin}/api/aguaincendio/admin/santiago/status`,{headers:{cookie}}); const statusData=await statusResponse.json(); assert.equal(statusData.hasVideo,true); assert.equal(statusData.videoStatus,"ready");
   const upload=await fetch(`${origin}/api/aguaincendio/admin/santiago/video`,{method:"POST",headers:{cookie,origin,"content-type":"video/mp4"},body:Buffer.from("replacement-video")}); assert.equal(upload.status,201); assert.equal((await store.getVideo("santiago")).bytes.toString(),"replacement-video");
+  assert.equal((await fetch(`${origin}/api/aguaincendio/system/campaigns/santiago`,{method:"DELETE",headers:{authorization:"Bearer incorrecto"}})).status,401);
+  const archived=await fetch(`${origin}/api/aguaincendio/system/campaigns/santiago`,{method:"DELETE",headers:{authorization:"Bearer sync"}}); assert.equal(archived.status,200); assert.deepEqual(await archived.json(),{ok:true,slug:"santiago",archived:true});
+  assert.equal(await store.getCampaign("santiago"),null); assert.equal(await store.getVideo("santiago"),null); assert.equal(await store.getImage("santiago","juan-perez"),null); assert.deepEqual(await store.listCampaigns(),[]);
 });
 
 test("agenda campañas y aplica apertura y cierre automáticos", async (context) => {
@@ -133,6 +147,15 @@ test("usa Lovable como frontend automático y conserva campañas y APIs locales"
   const campaign=await fetch(`${origin}/santiago`); assert.equal(campaign.status,200); assert.match(await campaign.text(),/Santiago/);
   const health=await fetch(`${origin}/health`); assert.equal(health.status,200); assert.equal((await health.json()).product,"aguaincendio");
   assert.deepEqual(calls,[`${lovableOrigin}/`]);
+});
+
+test("muestra un respaldo neutro si Lovable no está disponible", async (context) => {
+  const store=new AguaMemoryStore(1); const lovableOrigin="https://termometro-politico-nuevo-leon.lovable.app";
+  const siteFetch=async()=>new Response("Datos DEMO: 41% aprueba y 37% reprueba",{status:503,headers:{"content-type":"text/html"}});
+  const config={production:true,publicOrigin:"https://aguaincendio.mx",siteOrigin:lovableOrigin,adminPasswordHash:"",sessionSecret:"",syncSecret:"",autoGenerateVideo:false};
+  const app=createAguaApp({config,store,robot:{async sync(){return{};}},siteFetch}); const server=app.listen(0,"127.0.0.1"); context.after(()=>server.close()); await once(server,"listening"); const origin=`http://127.0.0.1:${server.address().port}`;
+  const response=await fetch(`${origin}/encuestas`); assert.equal(response.status,503); assert.equal(response.headers.get("cache-control"),"no-store"); assert.equal(response.headers.get("retry-after"),"60");
+  const html=await response.text(); assert.match(html,/Volvemos en un momento/); assert.doesNotMatch(html,/DEMO|41%|37%/);
 });
 
 test("enruta los dominios de AguaIncendio y conserva la ruta de campaña", () => {
