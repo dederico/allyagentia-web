@@ -1,14 +1,14 @@
-const main = document.querySelector("main[data-slug]");
+const main = typeof document === "undefined" ? null : document.querySelector("main[data-slug]");
 const slug = main?.dataset.slug;
-const status = document.querySelector("#status");
-const results = document.querySelector("#public-results");
-const resultTotal = document.querySelector("#result-total");
-const video = document.querySelector(".video-matchup video");
-const soundToggle = document.querySelector(".sound-toggle");
-const liveResults = document.querySelector("#live-results");
-const postVote = document.querySelector("#post-vote");
-const countdownBox = document.querySelector(".campaign-countdown");
-const countdown = document.querySelector("#campaign-countdown");
+const status = typeof document === "undefined" ? null : document.querySelector("#status");
+const results = typeof document === "undefined" ? null : document.querySelector("#public-results");
+const resultTotal = typeof document === "undefined" ? null : document.querySelector("#result-total");
+const video = typeof document === "undefined" ? null : document.querySelector(".video-matchup video");
+const soundToggle = typeof document === "undefined" ? null : document.querySelector(".sound-toggle");
+const liveResults = typeof document === "undefined" ? null : document.querySelector("#live-results");
+const postVote = typeof document === "undefined" ? null : document.querySelector("#post-vote");
+const countdownBox = typeof document === "undefined" ? null : document.querySelector(".campaign-countdown");
+const countdown = typeof document === "undefined" ? null : document.querySelector("#campaign-countdown");
 let resultsLoaded = false;
 let resultsLoading = false;
 let voteLocked = false;
@@ -20,6 +20,22 @@ function source() {
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
+
+export function renderPublicResults(data, { hideVoteCounts = false } = {}) {
+  const rowsHtml = data.candidates.map((candidate) => {
+    const percentage = Number(candidate.percentage);
+    const detail = hideVoteCounts
+      ? `${percentage}%`
+      : `<span class="vote-count">${Number(candidate.count).toLocaleString("es-MX")}</span> · ${percentage}%`;
+    return `<article class="row"><b>${escapeHtml(candidate.name)}</b><span class="bar"><i style="width:${percentage}%"></i></span><span>${detail}</span></article>`;
+  }).join("");
+  return {
+    hideTotal: hideVoteCounts,
+    totalText: hideVoteCounts ? "" : `${Number(data.totalVotes).toLocaleString("es-MX")} ${Number(data.totalVotes) === 1 ? "voto" : "votos"}`,
+    percentages: data.candidates.map((candidate) => Number(candidate.percentage)),
+    rowsHtml
+  };
 }
 
 async function loadResults() {
@@ -38,8 +54,10 @@ async function loadResults() {
     resultsLoaded = true;
     liveResults.hidden = false;
     postVote.hidden = false;
-    resultTotal.textContent = `${data.totalVotes.toLocaleString("es-MX")} ${data.totalVotes === 1 ? "voto" : "votos"}`;
-    results.innerHTML = data.candidates.map((candidate) => `<article class="row"><b>${escapeHtml(candidate.name)}</b><span class="bar"><i style="width:${candidate.percentage}%"></i></span><span>${candidate.count.toLocaleString("es-MX")} · ${candidate.percentage}%</span></article>`).join("");
+    const view = renderPublicResults(data, { hideVoteCounts: main?.dataset.hideVoteCounts === "true" });
+    resultTotal.hidden = view.hideTotal;
+    resultTotal.textContent = view.totalText;
+    results.innerHTML = view.rowsHtml;
     return true;
   } catch {
     if (resultsLoaded && !results.children.length) results.innerHTML = "<p>No pudimos actualizar los resultados en este momento.</p>";
