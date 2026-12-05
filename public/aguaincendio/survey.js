@@ -2,7 +2,6 @@ const main = typeof document === "undefined" ? null : document.querySelector("ma
 const slug = main?.dataset.slug;
 const status = typeof document === "undefined" ? null : document.querySelector("#status");
 const results = typeof document === "undefined" ? null : document.querySelector("#public-results");
-const resultTotal = typeof document === "undefined" ? null : document.querySelector("#result-total");
 const video = typeof document === "undefined" ? null : document.querySelector(".video-matchup video");
 const soundToggle = typeof document === "undefined" ? null : document.querySelector(".sound-toggle");
 const liveResults = typeof document === "undefined" ? null : document.querySelector("#live-results");
@@ -22,17 +21,12 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
 
-export function renderPublicResults(data, { hideVoteCounts = false } = {}) {
+export function renderPublicResults(data) {
   const rowsHtml = data.candidates.map((candidate) => {
     const percentage = Number(candidate.percentage);
-    const detail = hideVoteCounts
-      ? `${percentage}%`
-      : `<span class="vote-count">${Number(candidate.count).toLocaleString("es-MX")}</span> · ${percentage}%`;
-    return `<article class="row"><b>${escapeHtml(candidate.name)}</b><span class="bar"><i style="width:${percentage}%"></i></span><span>${detail}</span></article>`;
+    return `<article class="row"><b>${escapeHtml(candidate.name)}</b><span class="bar"><i style="width:${percentage}%"></i></span><span>${percentage}%</span></article>`;
   }).join("");
   return {
-    hideTotal: hideVoteCounts,
-    totalText: hideVoteCounts ? "" : `${Number(data.totalVotes).toLocaleString("es-MX")} ${Number(data.totalVotes) === 1 ? "voto" : "votos"}`,
     percentages: data.candidates.map((candidate) => Number(candidate.percentage)),
     rowsHtml
   };
@@ -54,10 +48,7 @@ async function loadResults() {
     resultsLoaded = true;
     liveResults.hidden = false;
     postVote.hidden = false;
-    const view = renderPublicResults(data, { hideVoteCounts: main?.dataset.hideVoteCounts === "true" });
-    resultTotal.hidden = view.hideTotal;
-    resultTotal.textContent = view.totalText;
-    results.innerHTML = view.rowsHtml;
+    results.innerHTML = renderPublicResults(data).rowsHtml;
     return true;
   } catch {
     if (resultsLoaded && !results.children.length) results.innerHTML = "<p>No pudimos actualizar los resultados en este momento.</p>";
