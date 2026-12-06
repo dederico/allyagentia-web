@@ -61,3 +61,122 @@ export class GeminiVideoClient {
     return Buffer.from(await download.arrayBuffer());
   }
 }
+
+function exactId(text, label) {
+  const match = String(text).match(/"id"\s*:\s*(?:"(\d+)"|(\d+))/);
+  const id = match?.[1] || match?.[2];
+  if (!id) throw new Error(`MAGI-2 no devolvió ${label}.`);
+  return id;
+}
+
+function imageExtension(mimeType) {
+  return ({
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "image/bmp": "bmp",
+    "image/tiff": "tiff",
+    "image/heic": "heic",
+    "image/heif": "heif"
+  })[mimeType] || "jpg";
+}
+
+async function apiError(label, response) {
+  const body = (await response.text()).slice(0, 2000);
+  return new Error(`MAGI-2 ${label} (${response.status}): ${body}`);
+}
+
+export class MagiVideoClient {
+  constructor({ apiKey, baseUrl = "https://api.sand.ai", model = "magi-2", fetchImpl = fetch, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollIntervalMs = 10_000, maxPolls = 120 }) {
+    this.apiKey = apiKey;
+    this.baseUrl = String(baseUrl).replace(/\/$/, "");
+    this.model = model;
+    this.fetch = fetchImpl;
+    this.sleep = sleep;
+    this.pollIntervalMs = pollIntervalMs;
+    this.maxPolls = maxPolls;
+  }
+
+  async generate({ prompt, references }) {
+    const assetIds = [];
+    try {
+      for (const [index, reference] of references.entries()) {
+        const form = new FormData();
+        const filename = `reference-${index + 1}.${imageExtension(reference.mimeType)}`;
+        form.append("file", new Blob([reference.bytes], { type: reference.mimeType }), filename);
+        const response = await this.fetch(`${this.baseUrl}/v1/assets`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${this.apiKey}` },
+          body: form
+        });
+        if (!response.ok) throw await apiError("upload falló", response);
+        assetIds.push(exactId(await response.text(), "el ID del recurso"));
+      }
+
+      const response = await this.fetch(`${this.baseUrl}/v2/generations`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: this.model,
+          parts: [
+            { type: "text", text: prompt },
+            ...assetIds.map((assetId) => ({ type: "reference_image", image: { assetId } }))
+          ],
+          duration: 10,
+          aspectRatio: "9:16",
+          resolution: "1080p",
+          generateAudio: true,
+          enhancePrompt: false
+        })
+      });
+      if (!response.ok) throw await apiError("falló", response);
+      const generationId = exactId(await response.text(), "el ID de generación");
+
+      for (let attempt = 0; attempt < this.maxPolls; attempt += 1) {
+        if (attempt) await this.sleep(this.pollIntervalMs);
+        const statusResponse = await this.fetch(`${this.baseUrl}/v2/generations/${generationId}`, {
+          headers: { Authorization: `Bearer ${this.apiKey}` }
+        });
+        if (!statusResponse.ok) throw await apiError("status falló", statusResponse);
+        const state = await statusResponse.json();
+        if (state.status === "failed" || state.status === "canceled") {
+          throw new Error(`MAGI-2 marcó el video como ${state.status}: ${state.error?.message || state.error?.code || "sin detalle"}`);
+        }
+        if (state.status !== "succeeded") continue;
+        const videoUrl = state.output?.videoUrl;
+        if (!videoUrl) throw new Error("MAGI-2 terminó sin un video descargable.");
+        const download = await this.fetch(videoUrl);
+        if (!download.ok) throw await apiError("download falló", download);
+        return Buffer.from(await download.arrayBuffer());
+      }
+      throw new Error("MAGI-2 excedió veinte minutos.");
+    } finally {
+      await Promise.allSettled(assetIds.map(async (assetId) => {
+        const response = await this.fetch(`${this.baseUrl}/v1/assets/${assetId}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${this.apiKey}` }
+        });
+        if (!response.ok) console.warn("aguaincendio_magi_asset_cleanup_failed", { assetId, status: response.status });
+      }));
+    }
+  }
+}
+
+export function shouldUseMagiFallback(error) {
+  const message = String(error?.message || error);
+  return /^Gemini falló \(\d+\):/.test(message) || message === "Gemini marcó el video como fallido.";
+}
+
+export class FallbackVideoClient {
+  constructor({ primary, fallback }) { this.primary = primary; this.fallback = fallback; }
+  async generate(input) {
+    try {
+      return await this.primary.generate(input);
+    } catch (error) {
+      if (!shouldUseMagiFallback(error)) throw error;
+      console.warn("aguaincendio_video_fallback", { from: "gemini", to: "magi-2", reason: String(error.message || error).slice(0, 500) });
+      return this.fallback.generate(input);
+    }
+  }
+}

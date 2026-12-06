@@ -11,6 +11,7 @@ function fingerprint(campaign,logo) { return digest(`${PROMPT_VERSION}|official-
 function sameCandidateMetadata(current,campaign) { return current?.candidates?.length===campaign.candidates.length&&campaign.candidates.every((item,index)=>{const prior=current.candidates[index];return prior?.fileId===item.fileId&&prior?.sourceName===item.sourceName&&prior?.key===item.key&&prior?.name===item.name;}); }
 export class AguaRobot {
   constructor({config,store,drive,video,notifier=null}) { this.config=config;this.store=store;this.drive=drive;this.video=video;this.notifier=notifier;this.running=null; }
+  #canGenerate() { return Boolean(this.video&&(this.config.geminiApiKey||(this.config.magiFallbackEnabled&&this.config.sandApiKey))); }
   async sync() { if(this.running)return this.running; this.running=this.#sync().finally(()=>{this.running=null;}); return this.running; }
   async #sync() {
     const root=await this.drive.list(this.config.driveRootFolderId); const rootLogo=root.find(isLogo)||null; const report={processed:[],generated:[],renamed:[],unchanged:[],invalid:[],failed:[],notifications:{emailEnabled:Boolean(this.notifier?.enabled)}}; const slugs=new Set(); const generationQueue=[];
@@ -21,7 +22,7 @@ export class AguaRobot {
       if(!current){const previousSlug=await this.store.findCampaignSlugByFolderId(campaign.folderId);if(previousSlug&&previousSlug!==campaign.slug){await this.store.renameCampaign(previousSlug,campaign.slug,campaign.cityName);report.renamed.push({from:previousSlug,to:campaign.slug});current=await this.store.getCampaign(campaign.slug);}}
       const unchanged=current?.assetFingerprint===campaign.assetFingerprint||(current?.assetFingerprint===legacyFingerprint(campaign,logo)&&sameCandidateMetadata(current,campaign));
       if(unchanged){
-        if(current.videoStatus!=="ready"&&this.config.autoGenerateVideo&&this.config.geminiApiKey)generationQueue.push({slug:campaign.slug,folder:folder.name});
+        if(current.videoStatus!=="ready"&&this.config.autoGenerateVideo&&this.#canGenerate())generationQueue.push({slug:campaign.slug,folder:folder.name});
         else { if(current.videoStatus==="ready"&&current.videoAlertKey)await this.#notifyRecovery(current); report.unchanged.push(campaign.slug); }
         continue;
       }
@@ -30,7 +31,7 @@ export class AguaRobot {
       campaign.logoData=logo?await this.drive.download(logo.id):await fs.readFile(LOGO_PATH); campaign.logoMime=logo?.mimeType||"image/jpeg";
       const result=await this.store.upsertCampaign(campaign); report.processed.push(campaign.slug);
       if(identityOnly){await this.store.setVideoStatus(campaign.slug,"ready");}
-      else if(result.changed&&this.config.autoGenerateVideo&&this.config.geminiApiKey)generationQueue.push({slug:campaign.slug,folder:folder.name});
+      else if(result.changed&&this.config.autoGenerateVideo&&this.#canGenerate())generationQueue.push({slug:campaign.slug,folder:folder.name});
     } catch(error) { report.failed.push({folder:folder.name,reason:error.message}); }
     for(const item of generationQueue)try { await this.generate(item.slug); report.generated.push(item.slug); }
     catch(error) { report.failed.push({folder:item.folder,reason:error.message}); }

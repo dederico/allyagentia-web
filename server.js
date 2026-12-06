@@ -5,7 +5,7 @@ import { createStore } from "./src/store/index.js";
 import { createAguaApp } from "./src/aguaincendio/app.js";
 import { createAguaStore } from "./src/aguaincendio/store.js";
 import { DriveClient } from "./src/aguaincendio/drive.js";
-import { GeminiVideoClient } from "./src/aguaincendio/video.js";
+import { FallbackVideoClient, GeminiVideoClient, MagiVideoClient } from "./src/aguaincendio/video.js";
 import { AguaRobot } from "./src/aguaincendio/robot.js";
 import { canonicalAguaUrl, hostname, isAguaAlias, isAguaHost } from "./src/aguaincendio/host-routing.js";
 import { EmailNotifier } from "./src/aguaincendio/notifier.js";
@@ -21,12 +21,22 @@ if (config.aguaincendio.enabled) {
   const aguaConfig = { ...config.aguaincendio, production: config.production };
   const notifier = new EmailNotifier(aguaConfig);
   if (!notifier.enabled) console.warn("AguaIncendio: alertas de video desactivadas; faltan", notifier.missingConfig);
+  const geminiVideo = aguaConfig.geminiApiKey
+    ? new GeminiVideoClient({ apiKey: aguaConfig.geminiApiKey, model: aguaConfig.geminiModel })
+    : null;
+  const magiVideo = aguaConfig.magiFallbackEnabled && aguaConfig.sandApiKey
+    ? new MagiVideoClient({ apiKey: aguaConfig.sandApiKey, baseUrl: aguaConfig.magiBaseUrl, model: aguaConfig.magiModel })
+    : null;
+  if (aguaConfig.magiFallbackEnabled && !magiVideo) console.warn("AguaIncendio: fallback MAGI-2 desactivado; falta SAND_API_KEY");
+  const video = geminiVideo && magiVideo
+    ? new FallbackVideoClient({ primary: geminiVideo, fallback: magiVideo })
+    : geminiVideo || magiVideo;
   aguaStore = await createAguaStore(config);
   aguaRobot = new AguaRobot({
     config: aguaConfig,
     store: aguaStore,
     drive: new DriveClient(aguaConfig.driveApiKey),
-    video: new GeminiVideoClient({ apiKey: aguaConfig.geminiApiKey, model: aguaConfig.geminiModel }),
+    video,
     notifier
   });
   aguaApp = createAguaApp({ config: aguaConfig, store: aguaStore, robot: aguaRobot });
