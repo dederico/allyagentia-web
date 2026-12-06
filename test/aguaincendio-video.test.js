@@ -71,8 +71,14 @@ test("Kling O3 conserva referencias separadas, genera audio y descarga el MP4", 
   assert.equal(uploads.length, 3);
   assert.equal(request.model, "fal-ai/kling-video/o3/standard/reference-to-video");
   assert.deepEqual(request.options.input.elements, [
-    { frontal_image_url: "https://fal.storage/reference-1.png" },
-    { frontal_image_url: "https://fal.storage/reference-2.png" }
+    {
+      frontal_image_url: "https://fal.storage/reference-1.png",
+      reference_image_urls: ["https://fal.storage/reference-1.png"]
+    },
+    {
+      frontal_image_url: "https://fal.storage/reference-2.png",
+      reference_image_urls: ["https://fal.storage/reference-2.png"]
+    }
   ]);
   assert.deepEqual(request.options.input.image_urls, ["https://fal.storage/reference-3.png"]);
   assert.match(request.options.input.prompt, /@Element1 and @Element2/);
