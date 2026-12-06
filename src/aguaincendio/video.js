@@ -1,3 +1,5 @@
+import { createFalClient } from "@fal-ai/client";
+
 function videoOutput(interaction) {
   if (interaction.output_video) return interaction.output_video;
   for (const step of interaction.steps || []) {
@@ -87,8 +89,26 @@ async function apiError(label, response) {
   return new Error(`MAGI-2 ${label} (${response.status}): ${body}`);
 }
 
+function isFalProvider(baseUrl, model) {
+  try {
+    const hostname = new URL(baseUrl).hostname;
+    if (["fal.ai", "fal.run"].some((domain) => hostname === domain || hostname.endsWith(`.${domain}`))) return true;
+  } catch {}
+  return String(model).startsWith("fal-ai/") || String(model).startsWith("kling/");
+}
+
+function klingPrompt(prompt, candidateCount) {
+  const people = Array.from({ length: candidateCount }, (_, index) => `@Element${index + 1}`);
+  const mappedPeople = people.length === 2
+    ? `${people[0]} and ${people[1]}`
+    : `${people.slice(0, -1).join(", ")}, and ${people.at(-1)}`;
+  return `Reference mapping: ${mappedPeople} are the adults, in the same order as the original reference images. @Image1 is only the AguaIncendio logo.\n\n${prompt
+    .replace(/the \d+ adults shown in the first \d+ reference images/i, `the ${candidateCount} adults represented respectively by ${mappedPeople}`)
+    .replace(/Use reference image \d+ only as the AguaIncendio brand logo/i, "Use @Image1 only as the AguaIncendio brand logo")}`;
+}
+
 export class MagiVideoClient {
-  constructor({ apiKey, baseUrl = "https://api.sand.ai", model = "magi-2", fetchImpl = fetch, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollIntervalMs = 10_000, maxPolls = 120 }) {
+  constructor({ apiKey, baseUrl = "https://api.sand.ai", model = "magi-2", fetchImpl = fetch, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollIntervalMs = 10_000, maxPolls = 120, falClient = null }) {
     this.apiKey = apiKey;
     this.baseUrl = String(baseUrl).replace(/\/$/, "");
     this.model = model;
@@ -96,9 +116,14 @@ export class MagiVideoClient {
     this.sleep = sleep;
     this.pollIntervalMs = pollIntervalMs;
     this.maxPolls = maxPolls;
+    this.isFal = isFalProvider(this.baseUrl, this.model);
+    this.providerName = this.isFal ? "fal.ai/Kling" : "MAGI-2";
+    this.fal = this.isFal ? falClient || createFalClient({ credentials: apiKey }) : null;
   }
 
   async generate({ prompt, references }) {
+    if (this.isFal) return this.#generateWithFal({ prompt, references });
+
     const assetIds = [];
     try {
       for (const [index, reference] of references.entries()) {
@@ -161,6 +186,41 @@ export class MagiVideoClient {
       }));
     }
   }
+
+  async #generateWithFal({ prompt, references }) {
+    if (references.length < 3) throw new Error("Kling requiere al menos dos personas y el logo de AguaIncendio.");
+    const candidateCount = references.length - 1;
+    if (candidateCount > 4) throw new Error("Kling admite un máximo de cuatro personas en esta plantilla.");
+
+    try {
+      const urls = [];
+      for (const reference of references) {
+        urls.push(await this.fal.storage.upload(new Blob([reference.bytes], { type: reference.mimeType })));
+      }
+      const logoUrl = urls.at(-1);
+      const result = await this.fal.subscribe(this.model, {
+        input: {
+          prompt: klingPrompt(prompt, candidateCount),
+          elements: urls.slice(0, -1).map((url) => ({ frontal_image_url: url })),
+          image_urls: [logoUrl],
+          generate_audio: true,
+          duration: "10",
+          shot_type: "intelligent",
+          aspect_ratio: "9:16",
+          enable_safety_checker: true
+        },
+        logs: true
+      });
+      const videoUrl = result?.data?.video?.url;
+      if (!videoUrl) throw new Error("Kling terminó sin un video descargable.");
+      const download = await this.fetch(videoUrl);
+      if (!download.ok) throw new Error(`Kling download falló (${download.status}): ${(await download.text()).slice(0, 2000)}`);
+      return Buffer.from(await download.arrayBuffer());
+    } catch (error) {
+      if (String(error?.message || error).startsWith("Kling ")) throw error;
+      throw new Error(`Kling/fal.ai falló: ${String(error?.message || error)}`, { cause: error });
+    }
+  }
 }
 
 export function shouldUseMagiFallback(error) {
@@ -175,7 +235,7 @@ export class FallbackVideoClient {
       return await this.primary.generate(input);
     } catch (error) {
       if (!shouldUseMagiFallback(error)) throw error;
-      console.warn("aguaincendio_video_fallback", { from: "gemini", to: "magi-2", reason: String(error.message || error).slice(0, 500) });
+      console.warn("aguaincendio_video_fallback", { from: "gemini", to: this.fallback.providerName || "configured-video-fallback", reason: String(error.message || error).slice(0, 500) });
       return this.fallback.generate(input);
     }
   }

@@ -33,6 +33,65 @@ test("MAGI-2 conserva prompt, referencias y formato y descarga el MP4", async ()
   assert.equal(calls.filter((call) => call.options.method === "DELETE").length, 2);
 });
 
+test("Kling O3 conserva referencias separadas, genera audio y descarga el MP4", async () => {
+  const uploads = [];
+  let request = null;
+  const falClient = {
+    storage: {
+      async upload(blob) {
+        uploads.push(blob);
+        return `https://fal.storage/reference-${uploads.length}.png`;
+      }
+    },
+    async subscribe(model, options) {
+      request = { model, options };
+      return { data: { video: { url: "https://files.example/kling.mp4" } }, requestId: "request-1" };
+    }
+  };
+  const fetchImpl = async (url) => {
+    assert.equal(String(url), "https://files.example/kling.mp4");
+    return new Response(Buffer.from("kling-video"));
+  };
+  const client = new MagiVideoClient({
+    apiKey: "fal-secret",
+    baseUrl: "https://fal.run",
+    model: "fal-ai/kling-video/o3/standard/reference-to-video",
+    fetchImpl,
+    falClient
+  });
+  const prompt = "Create a video featuring the 2 adults shown in the first 2 reference images. Use reference image 3 only as the AguaIncendio brand logo. Do not display any person's name.";
+  const bytes = await client.generate({ prompt, references: [
+    { bytes: Buffer.from("candidate-one"), mimeType: "image/jpeg" },
+    { bytes: Buffer.from("candidate-two"), mimeType: "image/png" },
+    { bytes: Buffer.from("logo"), mimeType: "image/png" }
+  ] });
+
+  assert.equal(bytes.toString(), "kling-video");
+  assert.equal(client.providerName, "fal.ai/Kling");
+  assert.equal(uploads.length, 3);
+  assert.equal(request.model, "fal-ai/kling-video/o3/standard/reference-to-video");
+  assert.deepEqual(request.options.input.elements, [
+    { frontal_image_url: "https://fal.storage/reference-1.png" },
+    { frontal_image_url: "https://fal.storage/reference-2.png" }
+  ]);
+  assert.deepEqual(request.options.input.image_urls, ["https://fal.storage/reference-3.png"]);
+  assert.match(request.options.input.prompt, /@Element1 and @Element2/);
+  assert.match(request.options.input.prompt, /@Image1 only as the AguaIncendio brand logo/);
+  assert.deepEqual({
+    generateAudio: request.options.input.generate_audio,
+    duration: request.options.input.duration,
+    shotType: request.options.input.shot_type,
+    aspectRatio: request.options.input.aspect_ratio,
+    safety: request.options.input.enable_safety_checker
+  }, {
+    generateAudio: true,
+    duration: "10",
+    shotType: "intelligent",
+    aspectRatio: "9:16",
+    safety: true
+  });
+});
+
 test("usa MAGI-2 ante rechazo explícito de Gemini", async () => {
   let fallbackCalls = 0;
   const client = new FallbackVideoClient({

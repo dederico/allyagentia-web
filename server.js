@@ -27,7 +27,7 @@ if (config.aguaincendio.enabled) {
   const magiVideo = aguaConfig.magiFallbackEnabled && aguaConfig.sandApiKey
     ? new MagiVideoClient({ apiKey: aguaConfig.sandApiKey, baseUrl: aguaConfig.magiBaseUrl, model: aguaConfig.magiModel })
     : null;
-  if (aguaConfig.magiFallbackEnabled && !magiVideo) console.warn("AguaIncendio: fallback MAGI-2 desactivado; falta SAND_API_KEY");
+  if (aguaConfig.magiFallbackEnabled && !magiVideo) console.warn("AguaIncendio: fallback de video desactivado; falta SAND_API_KEY");
   const video = geminiVideo && magiVideo
     ? new FallbackVideoClient({ primary: geminiVideo, fallback: magiVideo })
     : geminiVideo || magiVideo;
