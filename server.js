@@ -19,13 +19,22 @@ let aguaApp = null;
 
 if (config.aguaincendio.enabled) {
   const aguaConfig = { ...config.aguaincendio, production: config.production };
+  const aguaOrigin = aguaConfig.publicOrigin.replace(/\/$/, "");
   const notifier = new EmailNotifier(aguaConfig);
   if (!notifier.enabled) console.warn("AguaIncendio: alertas de video desactivadas; faltan", notifier.missingConfig);
   const geminiVideo = aguaConfig.geminiApiKey
     ? new GeminiVideoClient({ apiKey: aguaConfig.geminiApiKey, model: aguaConfig.geminiModel })
     : null;
   const magiVideo = aguaConfig.magiFallbackEnabled && aguaConfig.sandApiKey
-    ? new MagiVideoClient({ apiKey: aguaConfig.sandApiKey, baseUrl: aguaConfig.magiBaseUrl, model: aguaConfig.magiModel })
+    ? new MagiVideoClient({
+        apiKey: aguaConfig.sandApiKey,
+        baseUrl: aguaConfig.magiBaseUrl,
+        model: aguaConfig.magiModel,
+        masterVideoUrls: {
+          2: `${aguaOrigin}/api/aguaincendio/campaigns/monterrey/video`,
+          3: `${aguaOrigin}/api/aguaincendio/campaigns/gubernatura/video`
+        }
+      })
     : null;
   if (aguaConfig.magiFallbackEnabled && !magiVideo) console.warn("AguaIncendio: fallback de video desactivado; falta SAND_API_KEY");
   const video = geminiVideo && magiVideo

@@ -1,4 +1,5 @@
 import { createFalClient } from "@fal-ai/client";
+import { brandFallbackVideo } from "./video-branding.js";
 
 function videoOutput(interaction) {
   if (interaction.output_video) return interaction.output_video;
@@ -97,14 +98,27 @@ function isFalProvider(baseUrl, model) {
   return String(model).startsWith("fal-ai/") || String(model).startsWith("kling/");
 }
 
-function klingPrompt(prompt, candidateCount) {
+function mappedPeople(candidateCount) {
   const people = Array.from({ length: candidateCount }, (_, index) => `@Element${index + 1}`);
-  const mappedPeople = people.length === 2
+  return people.length === 2
     ? `${people[0]} and ${people[1]}`
     : `${people.slice(0, -1).join(", ")}, and ${people.at(-1)}`;
-  return `Reference mapping: ${mappedPeople} are the adults, in the same order as the original reference images. @Image1 is only the AguaIncendio logo.\n\n${prompt
-    .replace(/the \d+ adults shown in the first \d+ reference images/i, `the ${candidateCount} adults represented respectively by ${mappedPeople}`)
-    .replace(/Use reference image \d+ only as the AguaIncendio brand logo/i, "Use @Image1 only as the AguaIncendio brand logo")}`;
+}
+
+function klingImagePrompt(candidateCount) {
+  const people = mappedPeople(candidateCount);
+  return `Reference mapping: ${people} are the adults, in the same order as the reference images. Create a 10-second vertical cinematic sports-broadcast versus presentation featuring those ${candidateCount} adults with equal size, lighting, camera attention, and visual prominence. Preserve every person's facial features, identity, skin tone, hairstyle, clothing cues, and overall appearance. Do not merge, swap, beautify, age, caricature, or alter any face. Use a dramatic dark arena, subtle smoke, metallic particles, cinematic spotlights, smooth camera movement, professional transitions, and cinematic sound design. Keep every person stationary and neutral, with no physical confrontation, aggressive gestures, weapons, symbols, endorsements, spoken dialogue, or depiction of results. Do not display, infer, mention, pronounce, or add any person's name. Do not generate any logo, brand mark, readable text, button, caption, or VS symbol; exact branding and typography will be added after generation. Vertical 9:16, realistic photography, high production quality.`;
+}
+
+function klingVideoPrompt(candidateCount) {
+  const people = mappedPeople(candidateCount);
+  return `Use @Video1 as the exact master reference for pacing, camera movement, adult motion, dramatic arena look, lighting, transitions, cinematic sound design, and total duration. Replace the adults in @Video1, from left to right, with ${people}, in the same order as the reference images. Preserve every referenced person's facial features, identity, skin tone, hairstyle, clothing cues, and overall appearance. Keep equal size, lighting, camera attention, and visual prominence. Do not merge, swap, beautify, age, caricature, or alter any face. Keep the presentation neutral, with no physical confrontation, aggressive gestures, weapons, endorsements, spoken dialogue, or depiction of results. Do not display, infer, mention, pronounce, or add any person's name. Do not reproduce or generate any logo, brand mark, readable text, button, caption, or VS symbol from the reference video; exact branding and typography will be added after generation. Vertical 9:16, realistic photography, high production quality.`;
+}
+
+function klingVideoModel(model) {
+  if (String(model).includes("/video-to-video/reference")) return model;
+  if (String(model).endsWith("/reference-to-video")) return String(model).replace(/\/reference-to-video$/, "/video-to-video/reference");
+  return null;
 }
 
 function falErrorDetail(error) {
@@ -118,7 +132,7 @@ function falErrorDetail(error) {
 }
 
 export class MagiVideoClient {
-  constructor({ apiKey, baseUrl = "https://api.sand.ai", model = "magi-2", fetchImpl = fetch, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollIntervalMs = 10_000, maxPolls = 120, falClient = null }) {
+  constructor({ apiKey, baseUrl = "https://api.sand.ai", model = "magi-2", fetchImpl = fetch, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollIntervalMs = 10_000, maxPolls = 120, falClient = null, masterVideoUrls = {}, brandVideo = brandFallbackVideo }) {
     this.apiKey = apiKey;
     this.baseUrl = String(baseUrl).replace(/\/$/, "");
     this.model = model;
@@ -129,6 +143,8 @@ export class MagiVideoClient {
     this.isFal = isFalProvider(this.baseUrl, this.model);
     this.providerName = this.isFal ? "fal.ai/Kling" : "MAGI-2";
     this.fal = this.isFal ? falClient || createFalClient({ credentials: apiKey }) : null;
+    this.masterVideoUrls = masterVideoUrls;
+    this.brandVideo = brandVideo;
   }
 
   async generate({ prompt, references }) {
@@ -204,23 +220,37 @@ export class MagiVideoClient {
 
     try {
       const urls = [];
-      for (const reference of references) {
+      for (const reference of references.slice(0, -1)) {
         urls.push(await this.fal.storage.upload(new Blob([reference.bytes], { type: reference.mimeType })));
       }
-      const logoUrl = urls.at(-1);
-      const result = await this.fal.subscribe(this.model, {
+      const elements = urls.map((url) => ({
+        frontal_image_url: url,
+        reference_image_urls: [url]
+      }));
+      const masterVideoUrl = this.masterVideoUrls[candidateCount] || this.masterVideoUrls[String(candidateCount)];
+      const videoModel = masterVideoUrl ? klingVideoModel(this.model) : null;
+      const model = videoModel || this.model;
+      const input = videoModel ? {
+        prompt: klingVideoPrompt(candidateCount),
+        video_url: masterVideoUrl,
+        elements,
+        keep_audio: true,
+        duration: "10",
+        shot_type: "customize",
+        aspect_ratio: "9:16",
+        enable_safety_checker: true
+      } : {
+        prompt: klingImagePrompt(candidateCount),
+        elements,
+        generate_audio: true,
+        duration: "10",
+        shot_type: "intelligent",
+        aspect_ratio: "9:16",
+        enable_safety_checker: true
+      };
+      const result = await this.fal.subscribe(model, {
         input: {
-          prompt: klingPrompt(prompt, candidateCount),
-          elements: urls.slice(0, -1).map((url) => ({
-            frontal_image_url: url,
-            reference_image_urls: [url]
-          })),
-          image_urls: [logoUrl],
-          generate_audio: true,
-          duration: "10",
-          shot_type: "intelligent",
-          aspect_ratio: "9:16",
-          enable_safety_checker: true
+          ...input
         },
         logs: true
       });
@@ -228,7 +258,10 @@ export class MagiVideoClient {
       if (!videoUrl) throw new Error("Kling terminó sin un video descargable.");
       const download = await this.fetch(videoUrl);
       if (!download.ok) throw new Error(`Kling download falló (${download.status}): ${(await download.text()).slice(0, 2000)}`);
-      return Buffer.from(await download.arrayBuffer());
+      return await this.brandVideo({
+        videoBytes: Buffer.from(await download.arrayBuffer()),
+        logoBytes: references.at(-1).bytes
+      });
     } catch (error) {
       if (String(error?.message || error).startsWith("Kling ")) throw error;
       throw new Error(`Kling/fal.ai falló: ${falErrorDetail(error)}`, { cause: error });

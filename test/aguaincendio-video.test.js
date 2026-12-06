@@ -33,9 +33,10 @@ test("MAGI-2 conserva prompt, referencias y formato y descarga el MP4", async ()
   assert.equal(calls.filter((call) => call.options.method === "DELETE").length, 2);
 });
 
-test("Kling O3 conserva referencias separadas, genera audio y descarga el MP4", async () => {
+test("Kling O3 conserva referencias separadas y aplica branding solo al fallback", async () => {
   const uploads = [];
   let request = null;
+  let branded = null;
   const falClient = {
     storage: {
       async upload(blob) {
@@ -57,7 +58,11 @@ test("Kling O3 conserva referencias separadas, genera audio y descarga el MP4", 
     baseUrl: "https://fal.run",
     model: "fal-ai/kling-video/o3/standard/reference-to-video",
     fetchImpl,
-    falClient
+    falClient,
+    brandVideo: async (input) => {
+      branded = input;
+      return Buffer.from("branded-kling-video");
+    }
   });
   const prompt = "Create a video featuring the 2 adults shown in the first 2 reference images. Use reference image 3 only as the AguaIncendio brand logo. Do not display any person's name.";
   const bytes = await client.generate({ prompt, references: [
@@ -66,9 +71,9 @@ test("Kling O3 conserva referencias separadas, genera audio y descarga el MP4", 
     { bytes: Buffer.from("logo"), mimeType: "image/png" }
   ] });
 
-  assert.equal(bytes.toString(), "kling-video");
+  assert.equal(bytes.toString(), "branded-kling-video");
   assert.equal(client.providerName, "fal.ai/Kling");
-  assert.equal(uploads.length, 3);
+  assert.equal(uploads.length, 2);
   assert.equal(request.model, "fal-ai/kling-video/o3/standard/reference-to-video");
   assert.deepEqual(request.options.input.elements, [
     {
@@ -80,9 +85,12 @@ test("Kling O3 conserva referencias separadas, genera audio y descarga el MP4", 
       reference_image_urls: ["https://fal.storage/reference-2.png"]
     }
   ]);
-  assert.deepEqual(request.options.input.image_urls, ["https://fal.storage/reference-3.png"]);
   assert.match(request.options.input.prompt, /@Element1 and @Element2/);
-  assert.match(request.options.input.prompt, /@Image1 only as the AguaIncendio brand logo/);
+  assert.match(request.options.input.prompt, /Do not generate any logo/);
+  assert.doesNotMatch(request.options.input.prompt, /Create a video featuring/);
+  assert.equal("image_urls" in request.options.input, false);
+  assert.equal(branded.videoBytes.toString(), "kling-video");
+  assert.equal(branded.logoBytes.toString(), "logo");
   assert.deepEqual({
     generateAudio: request.options.input.generate_audio,
     duration: request.options.input.duration,
@@ -96,6 +104,64 @@ test("Kling O3 conserva referencias separadas, genera audio y descarga el MP4", 
     aspectRatio: "9:16",
     safety: true
   });
+});
+
+test("Kling O3 usa Monterrey como master V2V para dos personas y conserva su audio", async () => {
+  const uploads = [];
+  let request = null;
+  let branded = null;
+  const falClient = {
+    storage: {
+      async upload(blob) {
+        uploads.push(blob);
+        return `https://fal.storage/candidate-${uploads.length}.png`;
+      }
+    },
+    async subscribe(model, options) {
+      request = { model, options };
+      return { data: { video: { url: "https://files.example/master-kling.mp4" } } };
+    }
+  };
+  const client = new MagiVideoClient({
+    apiKey: "fal-secret",
+    baseUrl: "https://fal.run",
+    model: "fal-ai/kling-video/o3/standard/reference-to-video",
+    falClient,
+    fetchImpl: async () => new Response(Buffer.from("generated-from-master")),
+    masterVideoUrls: {
+      2: "https://aguaincendio.mx/api/aguaincendio/campaigns/monterrey/video"
+    },
+    brandVideo: async (input) => {
+      branded = input;
+      return Buffer.from("final-master-video");
+    }
+  });
+
+  const bytes = await client.generate({
+    prompt: "This primary Gemini prompt is intentionally not sent to Kling.",
+    references: [
+      { bytes: Buffer.from("candidate-one"), mimeType: "image/jpeg" },
+      { bytes: Buffer.from("candidate-two"), mimeType: "image/png" },
+      { bytes: Buffer.from("exact-logo"), mimeType: "image/png" }
+    ]
+  });
+
+  assert.equal(bytes.toString(), "final-master-video");
+  assert.equal(uploads.length, 2);
+  assert.equal(request.model, "fal-ai/kling-video/o3/standard/video-to-video/reference");
+  assert.equal(request.options.input.video_url, "https://aguaincendio.mx/api/aguaincendio/campaigns/monterrey/video");
+  assert.equal(request.options.input.keep_audio, true);
+  assert.equal(request.options.input.duration, "10");
+  assert.equal(request.options.input.shot_type, "customize");
+  assert.equal(request.options.input.aspect_ratio, "9:16");
+  assert.equal("generate_audio" in request.options.input, false);
+  assert.equal("image_urls" in request.options.input, false);
+  assert.match(request.options.input.prompt, /@Video1 as the exact master reference/);
+  assert.match(request.options.input.prompt, /@Element1 and @Element2/);
+  assert.match(request.options.input.prompt, /Do not reproduce or generate any logo/);
+  assert.doesNotMatch(request.options.input.prompt, /Monterrey|Mariana|Héctor|Félix/);
+  assert.equal(branded.videoBytes.toString(), "generated-from-master");
+  assert.equal(branded.logoBytes.toString(), "exact-logo");
 });
 
 test("usa MAGI-2 ante rechazo explícito de Gemini", async () => {
