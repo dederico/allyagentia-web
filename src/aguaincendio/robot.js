@@ -13,7 +13,7 @@ export class AguaRobot {
   constructor({config,store,drive,video,notifier=null}) { this.config=config;this.store=store;this.drive=drive;this.video=video;this.notifier=notifier;this.running=null; }
   async sync() { if(this.running)return this.running; this.running=this.#sync().finally(()=>{this.running=null;}); return this.running; }
   async #sync() {
-    const root=await this.drive.list(this.config.driveRootFolderId); const rootLogo=root.find(isLogo)||null; const report={processed:[],generated:[],renamed:[],unchanged:[],invalid:[],failed:[],notifications:{emailEnabled:Boolean(this.notifier?.enabled)}}; const slugs=new Set();
+    const root=await this.drive.list(this.config.driveRootFolderId); const rootLogo=root.find(isLogo)||null; const report={processed:[],generated:[],renamed:[],unchanged:[],invalid:[],failed:[],notifications:{emailEnabled:Boolean(this.notifier?.enabled)}}; const slugs=new Set(); const generationQueue=[];
     for(const folder of root.filter((item)=>item.mimeType===FOLDER)) try {
       const validation=validateFolder(folder,await this.drive.list(folder.id)); if(!validation.valid){report.invalid.push({folder:folder.name,reason:validation.reason});continue;}
       const campaign=validation.campaign; if(slugs.has(campaign.slug)){report.invalid.push({folder:folder.name,reason:"Otra carpeta produce la misma URL."});continue;} slugs.add(campaign.slug);
@@ -21,7 +21,7 @@ export class AguaRobot {
       if(!current){const previousSlug=await this.store.findCampaignSlugByFolderId(campaign.folderId);if(previousSlug&&previousSlug!==campaign.slug){await this.store.renameCampaign(previousSlug,campaign.slug,campaign.cityName);report.renamed.push({from:previousSlug,to:campaign.slug});current=await this.store.getCampaign(campaign.slug);}}
       const unchanged=current?.assetFingerprint===campaign.assetFingerprint||(current?.assetFingerprint===legacyFingerprint(campaign,logo)&&sameCandidateMetadata(current,campaign));
       if(unchanged){
-        if(current.videoStatus!=="ready"&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}
+        if(current.videoStatus!=="ready"&&this.config.autoGenerateVideo&&this.config.geminiApiKey)generationQueue.push({slug:campaign.slug,folder:folder.name});
         else { if(current.videoStatus==="ready"&&current.videoAlertKey)await this.#notifyRecovery(current); report.unchanged.push(campaign.slug); }
         continue;
       }
@@ -30,8 +30,10 @@ export class AguaRobot {
       campaign.logoData=logo?await this.drive.download(logo.id):await fs.readFile(LOGO_PATH); campaign.logoMime=logo?.mimeType||"image/jpeg";
       const result=await this.store.upsertCampaign(campaign); report.processed.push(campaign.slug);
       if(identityOnly){await this.store.setVideoStatus(campaign.slug,"ready");}
-      else if(result.changed&&this.config.autoGenerateVideo&&this.config.geminiApiKey){await this.generate(campaign.slug);report.generated.push(campaign.slug);}
+      else if(result.changed&&this.config.autoGenerateVideo&&this.config.geminiApiKey)generationQueue.push({slug:campaign.slug,folder:folder.name});
     } catch(error) { report.failed.push({folder:folder.name,reason:error.message}); }
+    for(const item of generationQueue)try { await this.generate(item.slug); report.generated.push(item.slug); }
+    catch(error) { report.failed.push({folder:item.folder,reason:error.message}); }
     return report;
   }
   async generate(slug) { const assets=await this.store.generationAssets(slug); if(!assets)throw new Error("Campaña no encontrada."); await this.store.setVideoStatus(slug,"generating"); try { const bytes=await this.video.generate({prompt:videoPrompt(assets.campaign),references:assets.references}); await this.store.setVideo(slug,bytes); await this.#notifyRecovery(assets.campaign); return {slug,status:"ready"}; } catch(error) { await this.store.setVideoStatus(slug,"failed",error.message.slice(0,1000)); await this.#notifyFailure(assets.campaign,error); throw error; } }

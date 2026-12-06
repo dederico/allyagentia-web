@@ -179,6 +179,17 @@ test("listener procesa cambios y genera video sólo una vez", async () => {
   assert.deepEqual((await robot.sync()).unchanged,["santiago"]); assert.equal(generations,1); assert.equal((await store.getVideo("santiago")).bytes.toString(),"video");
 });
 
+test("listener registra todas las páginas antes de generar videos en serie", async () => {
+  const store=new AguaMemoryStore(); const folders=["Santiago","Saltillo"];
+  const drive={async list(id){if(id==="root")return folders.map((name,index)=>({id:`city-${index}`,name,mimeType:"application/vnd.google-apps.folder"}));return [
+    {id:`${id}-a`,name:"persona_uno.png",mimeType:"image/png",md5Checksum:"1"},
+    {id:`${id}-b`,name:"persona_dos.png",mimeType:"image/png",md5Checksum:"2"}
+  ];},async download(id){return Buffer.from(`image-${id}`);}};
+  const video={async generate(){assert.ok(await store.getCampaign("santiago"));assert.ok(await store.getCampaign("saltillo"));return Buffer.from("video");}};
+  const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video});
+  const result=await robot.sync(); assert.deepEqual(result.processed,["santiago","saltillo"]); assert.deepEqual(result.generated,["santiago","saltillo"]);
+});
+
 test("listener detecta archivos renombrados y conserva sus votos", async () => {
   const store=new AguaMemoryStore(1); let corrected=false;
   const drive={async list(id){if(id==="root")return[{id:"city",name:"Gobernatura",mimeType:"application/vnd.google-apps.folder"}];return corrected?[
