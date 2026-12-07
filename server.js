@@ -77,6 +77,11 @@ if (aguaRobot && config.aguaincendio.driveApiKey) {
   setInterval(syncAguaIncendio, config.aguaincendio.syncIntervalMinutes * 60_000).unref();
 }
 
+if (aguaStore?.cleanupVoteSecurity) {
+  aguaStore.cleanupVoteSecurity().catch((error) => console.error("AguaIncendio limpieza antifraude falló", error));
+  setInterval(() => aguaStore.cleanupVoteSecurity().catch((error) => console.error("AguaIncendio limpieza antifraude falló", error)), 60 * 60_000).unref();
+}
+
 async function shutdown(signal) {
   console.log(`${signal}: cerrando servicio`);
   server.close(async () => {

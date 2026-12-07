@@ -49,6 +49,6 @@ test("Monterrey PRIAN, Gubernatura y careos futuros usan la misma vista sin cont
     assert.doesNotMatch(page, /Cargando…/);
     assert.match(page, /id="public-results"/);
     assert.match(page, new RegExp(`data-phase="${campaign.expectedPhase}"`));
-    assert.match(page, /<script type="module" src="\/aguaincendio\/survey\.js\?v=20261205-3" defer><\/script>/);
+    assert.match(page, /<script type="module" src="\/aguaincendio\/survey\.js\?v=20261207-1" defer><\/script>/);
   }
 });

@@ -33,6 +33,8 @@ export function loadConfig(env = process.env) {
       syncIntervalMinutes: Number.parseInt(env.AGUAINCENDIO_SYNC_INTERVAL_MINUTES || "5", 10),
       autoGenerateVideo: env.AGUAINCENDIO_AUTO_GENERATE_VIDEO !== "false",
       trafficThreshold: Number.parseInt(env.AGUAINCENDIO_TRAFFIC_THRESHOLD || "20", 10),
+      maxVotesPerNetworkHour: Number.parseInt(env.AGUAINCENDIO_MAX_VOTES_PER_NETWORK_HOUR || "12", 10),
+      antifraudSecret: env.AGUAINCENDIO_ANTIFRAUD_SECRET || "",
       alertEmailTo: env.AGUAINCENDIO_ALERT_EMAIL_TO || "",
       alertEmailFrom: env.AGUAINCENDIO_ALERT_EMAIL_FROM || "",
       smtpHost: env.AGUAINCENDIO_SMTP_HOST || "",

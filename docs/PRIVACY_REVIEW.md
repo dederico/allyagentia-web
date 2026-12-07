@@ -14,6 +14,17 @@
 - Una fuente UTM dentro de una respuesta o cualquier llave que permita unir tráfico y preferencia.
 - Cuerpos de solicitudes en logs del servicio, proxy o proveedor.
 
+## Protección de careos de AguaIncendio
+
+- Cada careo conserva un recibo seudónimo por cookie y campaña para impedir un segundo voto con la
+  misma cookie. No se solicita nombre, correo, teléfono ni cuenta social.
+- La boleta reforzada es aleatoria, vence en diez minutos y se elimina al utilizarse o expirar. No
+  contiene la preferencia elegida ni la fuente de tráfico.
+- El límite por red usa únicamente un HMAC rotativo, separado por campaña y día. Nunca se guarda la
+  IP, el agente de usuario ni una huella del dispositivo. El contador no contiene candidato y se
+  elimina automáticamente después de vencer.
+- La fuente de tráfico permanece en su tabla agregada y no se copia al recibo del voto.
+
 ## Controles implementados
 
 - Contratos JSON cerrados: tráfico acepta exclusivamente `source`; respuestas aceptan exclusivamente

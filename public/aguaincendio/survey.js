@@ -11,10 +11,32 @@ const countdown = typeof document === "undefined" ? null : document.querySelecto
 let resultsLoaded = false;
 let resultsLoading = false;
 let voteLocked = false;
+let ballotLoading = null;
 
 function source() {
   const value = new URLSearchParams(location.search).get("src")?.toLowerCase();
   return ["facebook", "instagram", "x", "tiktok", "whatsapp", "direct"].includes(value) ? value : (document.referrer ? "unknown" : "direct");
+}
+
+async function requestBallot() {
+  const response = await fetch(`/api/aguaincendio/campaigns/${slug}/ballots`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source: source() })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ballotToken) {
+    const error = new Error(data.error || "No pudimos preparar una boleta segura.");
+    error.code = data.code;
+    error.status = response.status;
+    throw error;
+  }
+  return data.ballotToken;
+}
+
+function refreshBallot() {
+  ballotLoading = requestBallot();
+  return ballotLoading;
 }
 
 function escapeHtml(value) {
@@ -169,27 +191,40 @@ if (slug) {
   configureSchedule();
   loadOtherCampaigns();
   setInterval(() => { if (!document.hidden && resultsLoaded) loadResults(); }, 3000);
-  fetch(`/api/aguaincendio/campaigns/${slug}/traffic`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ source: source() }),
-    keepalive: true
-  }).catch(() => {});
+  refreshBallot().catch(() => {});
 
   document.querySelectorAll("[data-key]").forEach((button) => button.addEventListener("click", async () => {
     voteLocked = true;
     document.querySelectorAll("[data-key]").forEach((item) => { item.disabled = true; });
     status.textContent = "Registrando tu voto…";
     try {
-      const response = await fetch(`/api/aguaincendio/campaigns/${slug}/votes`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ candidateKey: button.dataset.key })
-      });
-      const data = await response.json().catch(() => ({}));
+      let ballotToken = await (ballotLoading || refreshBallot());
+      const submit = async () => {
+        const response = await fetch(`/api/aguaincendio/campaigns/${slug}/votes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ candidateKey: button.dataset.key, ballotToken })
+        });
+        return { response, data: await response.json().catch(() => ({})) };
+      };
+      let { response, data } = await submit();
+      if (response.status === 409 && data.code === "invalid_ballot") {
+        ballotToken = await refreshBallot();
+        ({ response, data } = await submit());
+      }
       if (response.status === 409) {
         status.textContent = data.error || "Este dispositivo ya registró un voto en esta encuesta.";
-        await loadResults();
+        if (data.code === "already_voted") await loadResults();
+        else {
+          voteLocked = false;
+          document.querySelectorAll("[data-key]").forEach((item) => { item.disabled = main.dataset.phase !== "open"; });
+        }
+        return;
+      }
+      if (response.status === 429) {
+        status.textContent = data.error || "Esta red alcanzó temporalmente el límite de participación.";
+        voteLocked = false;
+        document.querySelectorAll("[data-key]").forEach((item) => { item.disabled = main.dataset.phase !== "open"; });
         return;
       }
       if (response.status === 410) {
@@ -204,7 +239,7 @@ if (slug) {
       status.textContent = "¡Gracias! Tu voto quedó registrado en el conteo general.";
       await loadResults();
     } catch {
-      status.textContent = "No pudimos registrar el voto. Intenta nuevamente.";
+      status.textContent = "No pudimos preparar o registrar la boleta segura. Actualiza la página e intenta nuevamente.";
       voteLocked = false;
       if (main.dataset.phase === "open") document.querySelectorAll("[data-key]").forEach((item) => { item.disabled = false; });
     }
