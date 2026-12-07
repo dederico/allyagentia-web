@@ -128,6 +128,43 @@ DATABASE_URL='postgres://...' npm run migrate
 DATABASE_URL='postgres://...' npm start
 ```
 
+### Ajustes auditados de votos
+
+No edites `agua_vote_totals` directamente. Esa tabla conserva el conteo bruto. La migración 013
+añade `agua_vote_adjustments` y la vista `agua_published_vote_totals`, de modo que el resultado
+publicado sea `bruto + ajustes` sin perder el historial ni los votos que entren después.
+
+Desde pgAdmin, primero consulta el total vigente y luego exige que no haya cambiado al ajustar:
+
+```sql
+SELECT candidate_key, raw_count, adjustment, count AS published_count
+FROM agua_published_vote_totals
+WHERE campaign_slug = 'gubernatura';
+
+SELECT * FROM agua_set_published_vote_total(
+  'gubernatura',
+  '2-mariana-rodriguez',
+  <TOTAL_QUE_ACABAS_DE_LEER>,
+  <NUEVO_TOTAL_RESPALDADO>
+);
+```
+
+Si entró otro voto entre ambas consultas, la función cancela el ajuste y pide recargar. Para
+revertir un ajuste sin borrar su historial:
+
+```sql
+SELECT * FROM agua_revert_vote_adjustment(
+  1 -- adjustment_id devuelto al aplicar
+);
+```
+
+También existe un comando con vista previa predeterminada. Sólo escribe al agregar `--apply`:
+
+```bash
+DATABASE_URL='postgres://...' npm run adjust:aguaincendio -- \
+  --campaign gubernatura --candidate 2-mariana-rodriguez
+```
+
 Las migraciones crean los agregados necesarios: `surveys`, `options`, `response_totals` y
 `traffic_totals`.
 

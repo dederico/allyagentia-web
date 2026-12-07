@@ -12,6 +12,7 @@
     "dev": "node --watch server.js",
     "migrate": "node scripts/migrate.js",
     "audit:aguaincendio": "node scripts/audit-aguaincendio-votes.js",
+    "adjust:aguaincendio": "node scripts/adjust-aguaincendio-votes.js",
     "hash-password": "node scripts/hash-password.js",
     "test": "node --test"
   },

@@ -23,12 +23,14 @@ try {
           COUNT(*) FILTER(WHERE verification_version>=2)::bigint ballot_protected
         FROM agua_voter_receipts WHERE campaign_slug=$1 GROUP BY candidate_key
       )
-      SELECT c.candidate_key,c.display_name,COALESCE(v.count,0)::bigint raw_total,
+      SELECT c.candidate_key,c.display_name,COALESCE(v.raw_count,0)::bigint raw_total,
+        COALESCE(v.adjustment,0)::bigint audited_adjustment,
+        COALESCE(v.count,0)::bigint published_total,
         COALESCE(r.receipt_backed,0)::bigint receipt_backed,
         COALESCE(r.ballot_protected,0)::bigint ballot_protected,
-        GREATEST(COALESCE(v.count,0)-COALESCE(r.receipt_backed,0),0)::bigint legacy_unverifiable
+        GREATEST(COALESCE(v.raw_count,0)-COALESCE(r.receipt_backed,0),0)::bigint legacy_unverifiable
       FROM agua_candidates c
-      LEFT JOIN agua_vote_totals v USING(campaign_slug,candidate_key)
+      LEFT JOIN agua_published_vote_totals v USING(campaign_slug,candidate_key)
       LEFT JOIN receipts r USING(candidate_key)
       WHERE c.campaign_slug=$1 ORDER BY c.display_order`, [slug]);
     const orphanReceipts = await client.query(`SELECT r.candidate_key,COUNT(*)::bigint receipts,MIN(r.created_at) first_seen,MAX(r.created_at) last_seen

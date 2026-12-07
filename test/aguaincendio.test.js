@@ -115,6 +115,19 @@ test("boleta de un solo uso bloquea voto directo, repetición y rotación de coo
   const rotated=await fetch(`${origin}/api/aguaincendio/campaigns/seguro/votes`,{method:"POST",headers:{"content-type":"application/json",origin,cookie:cookieTwo},body:JSON.stringify({candidateKey:"beto",ballotToken:ballotTwo})});assert.equal(rotated.status,429);assert.equal((await rotated.json()).code,"network_limited");assert.equal((await store.getPublicResults("seguro")).totalVotes,1);
 });
 
+test("los ajustes publicados conservan el conteo bruto y siguen aceptando votos nuevos", async () => {
+  const store=new AguaMemoryStore(1);await store.upsertCampaign({slug:"ajustable",cityName:"Ajustable",folderId:"adjust",assetFingerprint:"adjust",candidates:[
+    {key:"ana",name:"Ana",fileId:"a",sourceName:"ana.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0}
+  ]});
+  assert.equal(await store.incrementVote("ajustable","ana","voter-one"),"recorded");
+  store.adjustments.set("ajustable|ana",4);
+  let results=await store.getPublicResults("ajustable");assert.equal(results.totalVotes,5);assert.equal(results.candidates[0].count,5);
+  let summary=await store.getSummary("ajustable");assert.equal(summary.integrity.rawVotes,1);assert.equal(summary.integrity.adjustmentVotes,4);assert.equal(summary.integrity.receiptBackedVotes,1);
+  assert.equal(await store.incrementVote("ajustable","ana","voter-two"),"recorded");
+  results=await store.getPublicResults("ajustable");assert.equal(results.totalVotes,6);
+  summary=await store.getSummary("ajustable");assert.equal(summary.integrity.rawVotes,2);assert.equal(summary.integrity.adjustmentVotes,4);
+});
+
 test("agenda campañas y aplica apertura y cierre automáticos", async (context) => {
   assert.equal(campaignPhase({opensAt:"2099-01-01T00:00:00-06:00"}),"scheduled");
   assert.equal(campaignPhase({opensAt:"2000-01-01T00:00:00Z",closesAt:"2099-01-01T00:00:00Z"}),"open");
