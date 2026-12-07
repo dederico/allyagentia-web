@@ -17,10 +17,10 @@ export function globalRateLimit({ capacity, windowMs }) {
   };
 }
 
-export function keyedRateLimit({ capacity, windowMs, key = (request) => request.ip || "unknown", maxKeys = 10_000 }) {
+export function keyedRateLimit({ capacity, windowMs, key = (request) => request.ip || "unknown", maxKeys = 10_000, onLimited = null }) {
   const buckets = new Map();
 
-  return (request, response, next) => {
+  return async (request, response, next) => {
     const now = Date.now();
     const id = String(key(request) || "unknown").slice(0, 500);
     let bucket = buckets.get(id);
@@ -38,6 +38,9 @@ export function keyedRateLimit({ capacity, windowMs, key = (request) => request.
     }
 
     if (bucket.used > capacity) {
+      if (onLimited) {
+        try { await onLimited(request); } catch (error) { console.error("rate_limit_monitor_failed", error); }
+      }
       response.set("Retry-After", String(Math.max(1, Math.ceil((windowMs - (now - bucket.startedAt)) / 1000))));
       return response.status(429).json({ error: "Demasiadas solicitudes desde esta red. Intenta de nuevo en un momento.", code: "rate_limited" });
     }

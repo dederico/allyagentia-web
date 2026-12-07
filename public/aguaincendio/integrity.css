@@ -34,8 +34,88 @@
   text-align: right;
 }
 
+#security-monitor {
+  margin: 32px 0;
+  padding: 24px;
+  border: 1px solid #394357;
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(19, 25, 36, .98), rgba(25, 31, 48, .98));
+}
+
+.private-heading,
+.monitor-row,
+.monitor-row span {
+  display: flex;
+  align-items: center;
+}
+
+.private-heading {
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.private-heading h2,
+.security-grid h3 {
+  margin-top: 0;
+}
+
+.private-badge {
+  padding: 7px 11px;
+  border: 1px solid #ff5c49;
+  border-radius: 999px;
+  color: #ff8879;
+  font-size: .76rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.security-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.security-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 26px 0;
+}
+
+.security-grid > div {
+  padding: 18px;
+  border: 1px solid #2c3443;
+  border-radius: 14px;
+  background: rgba(10, 14, 22, .35);
+}
+
+.monitor-row {
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid #2c3443;
+}
+
+.monitor-row:last-child {
+  border-bottom: 0;
+}
+
+.monitor-row span {
+  gap: 9px;
+}
+
+.monitor-row small {
+  color: var(--muted);
+}
+
+.signature-row b {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 @media (max-width: 650px) {
   .integrity-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .security-grid {
     grid-template-columns: 1fr;
   }
 
