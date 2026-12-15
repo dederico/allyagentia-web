@@ -1,5 +1,5 @@
 import { createFalClient } from "@fal-ai/client";
-import { brandFallbackVideo } from "./video-branding.js";
+import { brandFallbackVideo, renderLocalCampaignVideo } from "./video-branding.js";
 
 function videoOutput(interaction) {
   if (interaction.output_video) return interaction.output_video;
@@ -15,6 +15,7 @@ export class GeminiVideoClient {
   constructor({ apiKey, model }) {
     this.apiKey = apiKey;
     this.model = model;
+    this.providerName = "Gemini";
   }
 
   async generate({ prompt, references }) {
@@ -275,14 +276,30 @@ export function shouldUseMagiFallback(error) {
 }
 
 export class FallbackVideoClient {
-  constructor({ primary, fallback }) { this.primary = primary; this.fallback = fallback; }
+  constructor({ primary, fallback, shouldFallback = shouldUseMagiFallback }) {
+    this.primary = primary;
+    this.fallback = fallback;
+    this.shouldFallback = shouldFallback;
+    this.providerName = fallback.providerName || "respaldo configurado";
+  }
   async generate(input) {
     try {
       return await this.primary.generate(input);
     } catch (error) {
-      if (!shouldUseMagiFallback(error)) throw error;
-      console.warn("aguaincendio_video_fallback", { from: "gemini", to: this.fallback.providerName || "configured-video-fallback", reason: String(error.message || error).slice(0, 500) });
+      if (!this.shouldFallback(error)) throw error;
+      console.warn("aguaincendio_video_fallback", { from: this.primary.providerName || "proveedor principal", to: this.fallback.providerName || "respaldo configurado", reason: String(error.message || error).slice(0, 500) });
       return this.fallback.generate(input);
     }
+  }
+}
+
+export class LocalCampaignVideoClient {
+  constructor({ renderer = renderLocalCampaignVideo } = {}) {
+    this.renderer = renderer;
+    this.providerName = "montaje local seguro";
+  }
+
+  async generate({ references }) {
+    return this.renderer({ references });
   }
 }

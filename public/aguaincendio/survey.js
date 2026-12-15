@@ -13,9 +13,37 @@ let resultsLoading = false;
 let voteLocked = false;
 let ballotLoading = null;
 
+const sourceAliases = new Map([
+  ["facebook", "facebook"], ["fb", "facebook"], ["meta", "facebook"],
+  ["instagram", "instagram"], ["ig", "instagram"],
+  ["tiktok", "tiktok"], ["tik-tok", "tiktok"],
+  ["whatsapp", "whatsapp"], ["wa", "whatsapp"],
+  ["x", "x"], ["twitter", "x"],
+  ["direct", "direct"]
+]);
+
+function sourceFromReferrer(referrer) {
+  if (!referrer) return "direct";
+  try {
+    const host = new URL(referrer).hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "fb.com" || host.endsWith(".fb.com")) return "facebook";
+    if (host === "instagram.com" || host.endsWith(".instagram.com")) return "instagram";
+    if (host === "tiktok.com" || host.endsWith(".tiktok.com")) return "tiktok";
+    if (host === "whatsapp.com" || host.endsWith(".whatsapp.com") || host === "wa.me") return "whatsapp";
+    if (host === "x.com" || host.endsWith(".x.com") || host === "twitter.com" || host.endsWith(".twitter.com") || host === "t.co") return "x";
+  } catch {}
+  return "unknown";
+}
+
+export function detectTrafficSource({ search = "", referrer = "" } = {}) {
+  const params = new URLSearchParams(search);
+  const tagged = params.get("src") ?? params.get("utm_source");
+  if (tagged !== null) return sourceAliases.get(String(tagged).trim().toLowerCase()) || "unknown";
+  return sourceFromReferrer(referrer);
+}
+
 function source() {
-  const value = new URLSearchParams(location.search).get("src")?.toLowerCase();
-  return ["facebook", "instagram", "x", "tiktok", "whatsapp", "direct"].includes(value) ? value : (document.referrer ? "unknown" : "direct");
+  return detectTrafficSource({ search: location.search, referrer: document.referrer });
 }
 
 async function requestBallot() {

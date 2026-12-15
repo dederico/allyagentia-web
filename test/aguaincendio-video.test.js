@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FallbackVideoClient, MagiVideoClient, shouldUseMagiFallback } from "../src/aguaincendio/video.js";
+import { FallbackVideoClient, LocalCampaignVideoClient, MagiVideoClient, shouldUseMagiFallback } from "../src/aguaincendio/video.js";
 
 test("MAGI-2 conserva prompt, referencias y formato y descarga el MP4", async () => {
   const calls = [];
@@ -183,4 +183,21 @@ test("no duplica generación ante timeout ambiguo de Gemini", async () => {
   });
   await assert.rejects(() => client.generate({ prompt: "prompt", references: [] }), /excedió diez minutos/);
   assert.equal(fallbackCalls, 0);
+});
+
+test("el respaldo terminal genera un montaje local ante cualquier fallo externo", async () => {
+  let localInput = null;
+  const local = new LocalCampaignVideoClient({ renderer: async (input) => {
+    localInput = input;
+    return Buffer.from("local-video");
+  } });
+  const client = new FallbackVideoClient({
+    primary: { providerName: "proveedor externo", async generate() { throw new Error("rechazo definitivo"); } },
+    fallback: local,
+    shouldFallback: () => true
+  });
+  const references = [{ bytes: Buffer.from("candidate") }];
+  assert.equal((await client.generate({ prompt: "neutral", references })).toString(), "local-video");
+  assert.deepEqual(localInput.references, references);
+  assert.equal(local.providerName, "montaje local seguro");
 });

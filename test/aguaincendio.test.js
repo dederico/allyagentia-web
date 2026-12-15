@@ -271,14 +271,14 @@ test("listener reintenta un video fallido aunque las imágenes no cambien", asyn
   const retried=await robot.sync(); assert.deepEqual(retried.generated,["monterrey"]); assert.equal(attempts,2); assert.equal((await store.getCampaign("monterrey")).videoStatus,"ready");
 });
 
-test("listener no solicita video de Gemini cuando falta la clave", async () => {
+test("listener puede generar el respaldo local aunque falte una clave externa", async () => {
   const store=new AguaMemoryStore(1); let attempts=0;
   const drive={async list(id){return id==="root"?[{id:"city",name:"Gobernatura",mimeType:"application/vnd.google-apps.folder"}]:[
     {id:"a",name:"1_Félix Arratia.png",mimeType:"image/png",md5Checksum:"1"},{id:"b",name:"2_Mariana Rodríguez.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"3_Héctor García.png",mimeType:"image/png",md5Checksum:"3"}
   ];},async download(id){return Buffer.from(`image-${id}`);}};
   const video={async generate(){attempts+=1;return Buffer.from("montage");}};
   const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true},store,drive,video});
-  const result=await robot.sync(); assert.deepEqual(result.processed,["gubernatura"]); assert.deepEqual(result.generated,[]); assert.equal(attempts,0); assert.equal((await store.getCampaign("gubernatura")).videoStatus,"pending");
+  const result=await robot.sync(); assert.deepEqual(result.processed,["gubernatura"]); assert.deepEqual(result.generated,["gubernatura"]); assert.equal(attempts,1); assert.equal((await store.getCampaign("gubernatura")).videoStatus,"ready");
 });
 
 test("actualiza Gobernatura a Gubernatura sin regenerar el video", async () => {

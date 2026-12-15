@@ -102,6 +102,110 @@ export async function renderFallbackBrandingCards(logoBytes) {
   return { intro, versus, endCard };
 }
 
+async function campaignMatchupCard(candidateReferences) {
+  const count = candidateReferences.length;
+  if (count < 2 || count > 4) throw new Error("El respaldo local requiere entre dos y cuatro personas.");
+
+  const margin = 44;
+  const gap = 10;
+  const panelTop = 300;
+  const panelHeight = 1120;
+  const panelWidth = Math.floor((WIDTH - margin * 2 - gap * (count - 1)) / count);
+  const panels = await Promise.all(candidateReferences.map(async (reference, index) => ({
+    input: await sharp(reference.bytes)
+      .rotate()
+      .resize(panelWidth, panelHeight, { fit: "cover", position: "north" })
+      .modulate({ brightness: 0.92, saturation: 0.94 })
+      .png()
+      .toBuffer(),
+    left: margin + index * (panelWidth + gap),
+    top: panelTop
+  })));
+  const title = count === 2 ? "VS" : "CAREO";
+
+  return sharp(backgroundSvg())
+    .composite([
+      ...panels,
+      {
+        input: Buffer.from(`<svg width="${WIDTH}" height="${HEIGHT}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="label" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ff4b3e"/>
+              <stop offset="1" stop-color="#c9151d"/>
+            </linearGradient>
+            <filter id="labelShadow" x="-50%" y="-80%" width="200%" height="260%">
+              <feDropShadow dx="0" dy="12" stdDeviation="15" flood-color="#000" flood-opacity="0.9"/>
+            </filter>
+          </defs>
+          <rect x="${count === 2 ? 390 : 290}" y="1370" width="${count === 2 ? 300 : 500}" height="180" rx="90" fill="#05070a" stroke="url(#label)" stroke-width="5" filter="url(#labelShadow)"/>
+          <text x="540" y="1492" fill="#ffffff" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="${count === 2 ? 110 : 76}" font-style="italic" font-weight="900" text-anchor="middle">${title}</text>
+        </svg>`),
+        left: 0,
+        top: 0
+      }
+    ])
+    .png()
+    .toBuffer();
+}
+
+export async function renderLocalCampaignVideo({ references }) {
+  if (!ffmpegPath) throw new Error("No se encontró FFmpeg para generar el respaldo local de video.");
+  if (!Array.isArray(references) || references.length < 3) {
+    throw new Error("El respaldo local requiere fotografías de candidatos y el logotipo.");
+  }
+
+  const candidateReferences = references.slice(0, -1);
+  const logoReference = references.at(-1);
+  const directory = await mkdtemp(path.join(tmpdir(), "aguaincendio-local-video-"));
+  const introPath = path.join(directory, "intro.png");
+  const matchupPath = path.join(directory, "matchup.png");
+  const endPath = path.join(directory, "end.png");
+  const outputPath = path.join(directory, "local-fallback.mp4");
+
+  try {
+    const [cards, matchup] = await Promise.all([
+      renderFallbackBrandingCards(logoReference.bytes),
+      campaignMatchupCard(candidateReferences)
+    ]);
+    await Promise.all([
+      writeFile(introPath, cards.intro),
+      writeFile(matchupPath, matchup),
+      writeFile(endPath, cards.endCard)
+    ]);
+
+    const filter = [
+      `[0:v]scale=${WIDTH}:${HEIGHT},fps=30,trim=duration=1.5,setpts=PTS-STARTPTS[intro]`,
+      `[1:v]scale=${WIDTH}:${HEIGHT},fps=30,trim=duration=6.5,setpts=PTS-STARTPTS[matchup]`,
+      `[2:v]scale=${WIDTH}:${HEIGHT},fps=30,trim=duration=2,setpts=PTS-STARTPTS[end]`,
+      "[intro][matchup][end]concat=n=3:v=1:a=0[video]"
+    ].join(";");
+
+    await execFileAsync(ffmpegPath, [
+      "-y",
+      "-loop", "1", "-framerate", "30", "-t", "1.5", "-i", introPath,
+      "-loop", "1", "-framerate", "30", "-t", "6.5", "-i", matchupPath,
+      "-loop", "1", "-framerate", "30", "-t", "2", "-i", endPath,
+      "-filter_complex", filter,
+      "-map", "[video]",
+      "-t", "10",
+      "-an",
+      "-c:v", "libx264",
+      "-preset", "medium",
+      "-crf", "18",
+      "-pix_fmt", "yuv420p",
+      "-movflags", "+faststart",
+      outputPath
+    ], { maxBuffer: 10 * 1024 * 1024 });
+
+    return await readFile(outputPath);
+  } catch (error) {
+    const detail = String(error?.stderr || error?.message || error).slice(-3000);
+    throw new Error(`No se pudo generar el respaldo local de video: ${detail}`, { cause: error });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 export async function brandFallbackVideo({ videoBytes, logoBytes }) {
   if (!ffmpegPath) throw new Error("No se encontró FFmpeg para terminar el fallback de video.");
   const directory = await mkdtemp(path.join(tmpdir(), "aguaincendio-fallback-"));
