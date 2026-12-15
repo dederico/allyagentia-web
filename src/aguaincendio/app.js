@@ -16,7 +16,10 @@ const STATIC_CAMPAIGN_VIDEOS=new Map([
   ["cienega-de-flores","/aguaincendio/cienega-equal-panel.mp4"],
   ["guadalupe-morena","/aguaincendio/guadalupe-morena.mp4"]
 ]);
-function withStaticVideo(campaign){const videoPath=campaign&&STATIC_CAMPAIGN_VIDEOS.get(campaign.slug);return videoPath?{...campaign,hasVideo:true,videoStatus:"ready",videoPath}:campaign;}
+const CAMPAIGN_CANDIDATE_ORDER=new Map([
+  ["guadalupe-morena",["arturo-benavides","adriana-quiroz"]]
+]);
+function withStaticVideo(campaign){if(!campaign)return campaign;const videoPath=STATIC_CAMPAIGN_VIDEOS.get(campaign.slug),preferredOrder=CAMPAIGN_CANDIDATE_ORDER.get(campaign.slug),rank=new Map((preferredOrder||[]).map((key,index)=>[key,index])),candidates=preferredOrder?[...campaign.candidates].sort((left,right)=>(rank.get(left.key)??Number.MAX_SAFE_INTEGER)-(rank.get(right.key)??Number.MAX_SAFE_INTEGER)):campaign.candidates;return videoPath?{...campaign,hasVideo:true,videoStatus:"ready",videoPath,candidates}:preferredOrder?{...campaign,candidates}:campaign;}
 function exact(body,keys){if(!body||typeof body!=="object"||Array.isArray(body))return false;const actual=Object.keys(body).sort(),expected=[...keys].sort();return actual.length===expected.length&&actual.every((key,index)=>key===expected[index]);}
 function today(){return new Date().toISOString().slice(0,10);}
 function tokenHash(token){return crypto.createHash("sha256").update(token).digest("hex");}

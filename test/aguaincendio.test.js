@@ -177,10 +177,11 @@ test("publica el nuevo sitio de AguaIncendio y conserva las rutas dinámicas", a
   const guadalupeVideo=await fetch(`${origin}/api/aguaincendio/campaigns/guadalupe-morena/video`,{redirect:"manual"}); assert.equal(guadalupeVideo.status,302); assert.equal(guadalupeVideo.headers.get("location"),"/aguaincendio/guadalupe-morena.mp4");
   const guadalupeStaticVideo=await fetch(`${origin}/aguaincendio/guadalupe-morena.mp4`); assert.equal(guadalupeStaticVideo.status,200); assert.equal(guadalupeStaticVideo.headers.get("content-type"),"video/mp4"); assert.ok((await guadalupeStaticVideo.arrayBuffer()).byteLength>100_000);
   await store.upsertCampaign({slug:"guadalupe-morena",cityName:"Guadalupe Morena",folderId:"guadalupe",assetFingerprint:"without-database-video",candidates:[
-    {key:"ana",name:"Ana",fileId:"a",sourceName:"ana.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
-    {key:"beto",name:"Beto",fileId:"b",sourceName:"beto.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
+    {key:"adriana-quiroz",name:"Adriana Quiroz",fileId:"a",sourceName:"adriana.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
+    {key:"arturo-benavides",name:"Arturo Benavides",fileId:"b",sourceName:"arturo.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
   ]});
   const guadalupePage=await fetch(`${origin}/guadalupe-morena`); const guadalupeHtml=await guadalupePage.text(); assert.equal(guadalupePage.status,200); assert.match(guadalupeHtml,/<video src="\/aguaincendio\/guadalupe-morena\.mp4"/); assert.match(guadalupeHtml,/matchup\.css\?v=20261215-4/); assert.doesNotMatch(guadalupeHtml,/<section class="versus/);
+  assert.ok(guadalupeHtml.indexOf('data-key="arturo-benavides"')<guadalupeHtml.indexOf('data-key="adriana-quiroz"'));
   const matchupCss=await (await fetch(`${origin}/aguaincendio/matchup.css?v=20261215-4`)).text(); assert.match(matchupCss,/width: min\(540px, 100%, 40\.5vh\)/); assert.match(matchupCss,/\.video-matchup video[\s\S]*max-height: none/);
 });
 
