@@ -174,6 +174,8 @@ test("publica el nuevo sitio de AguaIncendio y conserva las rutas dinámicas", a
   const booking=await fetch(`${origin}/ola/services/hablemos-de-lo-que-necesitas`,{redirect:"manual"}); assert.equal(booking.status,302); assert.equal(booking.headers.get("location"),"/contacto");
   const cienegaVideo=await fetch(`${origin}/api/aguaincendio/campaigns/cienega-de-flores/video`,{redirect:"manual"}); assert.equal(cienegaVideo.status,302); assert.equal(cienegaVideo.headers.get("location"),"/aguaincendio/cienega-equal-panel.mp4");
   const staticVideo=await fetch(`${origin}/aguaincendio/cienega-equal-panel.mp4`); assert.equal(staticVideo.status,200); assert.equal(staticVideo.headers.get("content-type"),"video/mp4"); assert.ok((await staticVideo.arrayBuffer()).byteLength>100_000);
+  const guadalupeVideo=await fetch(`${origin}/api/aguaincendio/campaigns/guadalupe-morena/video`,{redirect:"manual"}); assert.equal(guadalupeVideo.status,302); assert.equal(guadalupeVideo.headers.get("location"),"/aguaincendio/guadalupe-morena.mp4");
+  const guadalupeStaticVideo=await fetch(`${origin}/aguaincendio/guadalupe-morena.mp4`); assert.equal(guadalupeStaticVideo.status,200); assert.equal(guadalupeStaticVideo.headers.get("content-type"),"video/mp4"); assert.ok((await guadalupeStaticVideo.arrayBuffer()).byteLength>100_000);
 });
 
 test("usa Lovable como frontend automático y conserva campañas y APIs locales", async (context) => {
