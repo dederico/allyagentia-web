@@ -280,10 +280,6 @@ export function shouldUseMagiFallback(error) {
   return /^Gemini falló \(\d+\):/.test(message) || message === "Gemini marcó el video como fallido.";
 }
 
-export function shouldUseCienegaLocalFallback(_error, input) {
-  return input?.slug === "cienega-de-flores";
-}
-
 export class FallbackVideoClient {
   constructor({ primary, fallback, shouldFallback = shouldUseMagiFallback }) {
     this.primary = primary;
@@ -299,6 +295,20 @@ export class FallbackVideoClient {
       console.warn("aguaincendio_video_fallback", { from: this.primary.providerName || "proveedor principal", to: this.fallback.providerName || "respaldo configurado", reason: String(error.message || error).slice(0, 500) });
       return this.fallback.generate(input);
     }
+  }
+}
+
+export class CampaignVideoRouter {
+  constructor({ defaultClient, campaignClients = {} }) {
+    this.defaultClient = defaultClient;
+    this.campaignClients = campaignClients;
+    this.providerName = defaultClient?.providerName || "proveedor configurado";
+  }
+
+  async generate(input) {
+    const client = this.campaignClients[input?.slug] || this.defaultClient;
+    if (!client) throw new Error("No hay un generador de video configurado para esta campaña.");
+    return client.generate(input);
   }
 }
 

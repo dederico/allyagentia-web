@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FallbackVideoClient, LocalCampaignVideoClient, MagiVideoClient, shouldUseCienegaLocalFallback, shouldUseMagiFallback } from "../src/aguaincendio/video.js";
+import { CampaignVideoRouter, FallbackVideoClient, LocalCampaignVideoClient, MagiVideoClient, shouldUseMagiFallback } from "../src/aguaincendio/video.js";
 
 test("MAGI-2 conserva prompt, referencias y formato y descarga el MP4", async () => {
   const calls = [];
@@ -244,19 +244,19 @@ test("el respaldo terminal genera un montaje local ante cualquier fallo externo"
   assert.equal(local.providerName, "montaje local seguro");
 });
 
-test("el montaje local terminal se limita a Ciénega de Flores", async () => {
-  let localCalls = 0;
-  const client = new FallbackVideoClient({
-    primary: { async generate() { throw new Error("proveedores externos agotados"); } },
-    fallback: { async generate() { localCalls += 1; return Buffer.from("cienega-local"); } },
-    shouldFallback: shouldUseCienegaLocalFallback
+test("Ciénega usa directamente el montaje local y las demás campañas conservan el generador externo", async () => {
+  let localCalls = 0, externalCalls = 0;
+  const client = new CampaignVideoRouter({
+    defaultClient: { async generate() { externalCalls += 1; return Buffer.from("external-video"); } },
+    campaignClients: {
+      "cienega-de-flores": { async generate() { localCalls += 1; return Buffer.from("cienega-local"); } }
+    }
   });
 
   const cienega = await client.generate({ slug: "cienega-de-flores", references: [] });
   assert.equal(cienega.toString(), "cienega-local");
-  await assert.rejects(
-    () => client.generate({ slug: "otra-campana", references: [] }),
-    /proveedores externos agotados/
-  );
+  const other = await client.generate({ slug: "otra-campana", references: [] });
+  assert.equal(other.toString(), "external-video");
   assert.equal(localCalls, 1);
+  assert.equal(externalCalls, 1);
 });

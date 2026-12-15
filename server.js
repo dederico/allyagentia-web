@@ -5,7 +5,7 @@ import { createStore } from "./src/store/index.js";
 import { createAguaApp } from "./src/aguaincendio/app.js";
 import { createAguaStore } from "./src/aguaincendio/store.js";
 import { DriveClient } from "./src/aguaincendio/drive.js";
-import { FallbackVideoClient, GeminiVideoClient, LocalCampaignVideoClient, MagiVideoClient, shouldUseCienegaLocalFallback } from "./src/aguaincendio/video.js";
+import { CampaignVideoRouter, FallbackVideoClient, GeminiVideoClient, LocalCampaignVideoClient, MagiVideoClient } from "./src/aguaincendio/video.js";
 import { AguaRobot } from "./src/aguaincendio/robot.js";
 import { canonicalAguaUrl, hostname, isAguaAlias, isAguaHost } from "./src/aguaincendio/host-routing.js";
 import { EmailNotifier } from "./src/aguaincendio/notifier.js";
@@ -41,10 +41,11 @@ if (config.aguaincendio.enabled) {
     ? new FallbackVideoClient({ primary: geminiVideo, fallback: magiVideo })
     : geminiVideo || magiVideo;
   const video = generatedVideo
-    ? new FallbackVideoClient({
-        primary: generatedVideo,
-        fallback: new LocalCampaignVideoClient(),
-        shouldFallback: shouldUseCienegaLocalFallback
+    ? new CampaignVideoRouter({
+        defaultClient: generatedVideo,
+        campaignClients: {
+          "cienega-de-flores": new LocalCampaignVideoClient()
+        }
       })
     : null;
   aguaStore = await createAguaStore(config);
