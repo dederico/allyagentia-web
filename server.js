@@ -53,7 +53,6 @@ if (config.aguaincendio.enabled) {
     notifier
   });
   aguaApp = createAguaApp({ config: aguaConfig, store: aguaStore, robot: aguaRobot });
-  await aguaApp.locals.warmOgImages().catch((error) => console.error("AguaIncendio precarga OG falló", error));
 }
 
 const server = http.createServer((request, response) => {
@@ -67,6 +66,7 @@ const server = http.createServer((request, response) => {
 }).listen(config.port, () => {
   const mode = store.kind === "postgres" ? "PostgreSQL" : "memoria (demo)";
   console.log(`AllyAgentia escuchando en :${config.port} · ${mode}`);
+  void aguaApp?.locals.warmOgImages().catch((error) => console.error("AguaIncendio precarga OG falló", error));
   if (aguaRobot && config.aguaincendio.driveApiKey) {
     syncAguaIncendio();
   }
