@@ -2,6 +2,11 @@ import sharp from "sharp";
 
 const WIDTH = 1200;
 const HEIGHT = 630;
+const TOP_ALIGNED_PORTRAITS = new Set([
+  "itzel-castillo",
+  "jose-luis-garza",
+  "mario-salinas"
+]);
 
 function escapeXml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
@@ -28,16 +33,16 @@ function placeholder(width, height) {
   return Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#171d29"/><circle cx="50%" cy="42%" r="55" fill="#343d50"/><path d="M50 ${height - 30} Q${width / 2} ${height / 2} ${width - 50} ${height - 30}" fill="#343d50"/></svg>`);
 }
 
-async function fitted(bytes, width, height, fit = "cover") {
+async function fitted(bytes, width, height, fit = "cover", position = "attention") {
   try {
-    return await sharp(bytes).rotate().resize(width, height, { fit, position: "attention", background: { r: 9, g: 11, b: 16, alpha: 0 } }).png().toBuffer();
+    return await sharp(bytes).rotate().resize(width, height, { fit, position, background: { r: 9, g: 11, b: 16, alpha: 0 } }).png().toBuffer();
   } catch {
     return sharp(placeholder(width, height)).png().toBuffer();
   }
 }
 
-async function rounded(bytes, width, height) {
-  const image = await fitted(bytes, width, height);
+async function rounded(bytes, width, height, position = "attention") {
+  const image = await fitted(bytes, width, height, "cover", position);
   const mask = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg"><rect width="${width}" height="${height}" rx="16" fill="#fff"/></svg>`);
   return sharp(image).composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
 }
@@ -55,8 +60,13 @@ export async function renderCampaignOg({ campaign, references }) {
   const photoY = 238;
   const question = campaign.content?.h1 ?? "¿Quién representa mejor a tu comunidad?";
   const questionLines = lines(question);
-  const imageLayers = await Promise.all(candidates.map(async (_candidate, index) => ({
-    input: await rounded(references[index]?.bytes, layout.width - 8, layout.height - 8),
+  const imageLayers = await Promise.all(candidates.map(async (candidate, index) => ({
+    input: await rounded(
+      references[index]?.bytes,
+      layout.width - 8,
+      layout.height - 8,
+      TOP_ALIGNED_PORTRAITS.has(candidate.key) ? "north" : "attention"
+    ),
     left: startX + index * (layout.width + layout.gap) + 4,
     top: photoY + 4
   })));

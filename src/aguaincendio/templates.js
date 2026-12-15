@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { campaignPhase } from "./schedule.js";
 
-const OG_RENDER_VERSION = "2";
+const OG_RENDER_VERSION = "3";
 
 function esc(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
