@@ -212,7 +212,7 @@ test("listener procesa cambios y genera video sólo una vez", async () => {
   const drive={async list(id){return id==="root"?[{id:"city",name:"Santiago",mimeType:"application/vnd.google-apps.folder"}]:[
     {id:"a",name:"juan_perez.jpg",mimeType:"image/jpeg",md5Checksum:"1"},{id:"b",name:"pedro_fernandez.png",mimeType:"image/png",md5Checksum:"2"},{id:"c",name:"sofia_martinez.webp",mimeType:"image/webp",md5Checksum:"3"}
   ];},async download(id){return Buffer.from(`image-${id}`);}};
-  const video={async generate(input){generations+=1;assert.deepEqual(Object.keys(input),["prompt","references"]);assert.equal(input.references.length,4);assert.equal(input.prompt.includes("Juan Perez"),false);return Buffer.from("video");}};
+  const video={async generate(input){generations+=1;assert.deepEqual(Object.keys(input),["slug","prompt","references"]);assert.equal(input.slug,"santiago");assert.equal(input.references.length,4);assert.equal(input.prompt.includes("Juan Perez"),false);return Buffer.from("video");}};
   const robot=new AguaRobot({config:{driveRootFolderId:"root",autoGenerateVideo:true,geminiApiKey:"configured"},store,drive,video});
   const first=await robot.sync(); assert.deepEqual(first.processed,["santiago"]); assert.deepEqual(first.generated,["santiago"]);
   assert.deepEqual((await robot.sync()).unchanged,["santiago"]); assert.equal(generations,1); assert.equal((await store.getVideo("santiago")).bytes.toString(),"video");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FallbackVideoClient, LocalCampaignVideoClient, MagiVideoClient, shouldUseMagiFallback } from "../src/aguaincendio/video.js";
+import { FallbackVideoClient, LocalCampaignVideoClient, MagiVideoClient, shouldUseCienegaLocalFallback, shouldUseMagiFallback } from "../src/aguaincendio/video.js";
 
 test("MAGI-2 conserva prompt, referencias y formato y descarga el MP4", async () => {
   const calls = [];
@@ -242,4 +242,21 @@ test("el respaldo terminal genera un montaje local ante cualquier fallo externo"
   assert.equal((await client.generate({ prompt: "neutral", references })).toString(), "local-video");
   assert.deepEqual(localInput.references, references);
   assert.equal(local.providerName, "montaje local seguro");
+});
+
+test("el montaje local terminal se limita a Ciénega de Flores", async () => {
+  let localCalls = 0;
+  const client = new FallbackVideoClient({
+    primary: { async generate() { throw new Error("proveedores externos agotados"); } },
+    fallback: { async generate() { localCalls += 1; return Buffer.from("cienega-local"); } },
+    shouldFallback: shouldUseCienegaLocalFallback
+  });
+
+  const cienega = await client.generate({ slug: "cienega-de-flores", references: [] });
+  assert.equal(cienega.toString(), "cienega-local");
+  await assert.rejects(
+    () => client.generate({ slug: "otra-campana", references: [] }),
+    /proveedores externos agotados/
+  );
+  assert.equal(localCalls, 1);
 });

@@ -280,6 +280,10 @@ export function shouldUseMagiFallback(error) {
   return /^Gemini falló \(\d+\):/.test(message) || message === "Gemini marcó el video como fallido.";
 }
 
+export function shouldUseCienegaLocalFallback(_error, input) {
+  return input?.slug === "cienega-de-flores";
+}
+
 export class FallbackVideoClient {
   constructor({ primary, fallback, shouldFallback = shouldUseMagiFallback }) {
     this.primary = primary;
@@ -291,7 +295,7 @@ export class FallbackVideoClient {
     try {
       return await this.primary.generate(input);
     } catch (error) {
-      if (!this.shouldFallback(error)) throw error;
+      if (!this.shouldFallback(error, input)) throw error;
       console.warn("aguaincendio_video_fallback", { from: this.primary.providerName || "proveedor principal", to: this.fallback.providerName || "respaldo configurado", reason: String(error.message || error).slice(0, 500) });
       return this.fallback.generate(input);
     }

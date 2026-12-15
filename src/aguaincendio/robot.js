@@ -37,7 +37,7 @@ export class AguaRobot {
     catch(error) { report.failed.push({folder:item.folder,reason:error.message}); }
     return report;
   }
-  async generate(slug) { const assets=await this.store.generationAssets(slug); if(!assets)throw new Error("Campaña no encontrada."); await this.store.setVideoStatus(slug,"generating"); try { const bytes=await this.video.generate({prompt:videoPrompt(assets.campaign),references:assets.references}); await this.store.setVideo(slug,bytes); await this.#notifyRecovery(assets.campaign); return {slug,status:"ready"}; } catch(error) { await this.store.setVideoStatus(slug,"failed",error.message.slice(0,1000)); await this.#notifyFailure(assets.campaign,error); throw error; } }
+  async generate(slug) { const assets=await this.store.generationAssets(slug); if(!assets)throw new Error("Campaña no encontrada."); await this.store.setVideoStatus(slug,"generating"); try { const bytes=await this.video.generate({slug,prompt:videoPrompt(assets.campaign),references:assets.references}); await this.store.setVideo(slug,bytes); await this.#notifyRecovery(assets.campaign); return {slug,status:"ready"}; } catch(error) { await this.store.setVideoStatus(slug,"failed",error.message.slice(0,1000)); await this.#notifyFailure(assets.campaign,error); throw error; } }
   async #notifyFailure(campaign,error) {
     if(!this.notifier?.enabled)return;
     const reason=String(error?.message||error).slice(0,1000); const key=crypto.createHash("sha256").update(`${campaign.assetFingerprint}|${reason}`).digest("hex");
