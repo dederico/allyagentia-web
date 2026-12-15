@@ -298,20 +298,6 @@ export class FallbackVideoClient {
   }
 }
 
-export class CampaignVideoRouter {
-  constructor({ defaultClient, campaignClients = {} }) {
-    this.defaultClient = defaultClient;
-    this.campaignClients = campaignClients;
-    this.providerName = defaultClient?.providerName || "proveedor configurado";
-  }
-
-  async generate(input) {
-    const client = this.campaignClients[input?.slug] || this.defaultClient;
-    if (!client) throw new Error("No hay un generador de video configurado para esta campaña.");
-    return client.generate(input);
-  }
-}
-
 export class LocalCampaignVideoClient {
   constructor({ renderer = renderLocalCampaignVideo } = {}) {
     this.renderer = renderer;

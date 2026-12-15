@@ -172,6 +172,8 @@ test("publica el nuevo sitio de AguaIncendio y conserva las rutas dinámicas", a
   const blog=await fetch(`${origin}/blog`,{redirect:"manual"}); assert.equal(blog.status,302); assert.equal(blog.headers.get("location"),"/analisis");
   const oldSlug=await fetch(`${origin}/gobernatura?src=whatsapp`,{redirect:"manual"}); assert.equal(oldSlug.status,308); assert.equal(oldSlug.headers.get("location"),"/gubernatura?src=whatsapp");
   const booking=await fetch(`${origin}/ola/services/hablemos-de-lo-que-necesitas`,{redirect:"manual"}); assert.equal(booking.status,302); assert.equal(booking.headers.get("location"),"/contacto");
+  const cienegaVideo=await fetch(`${origin}/api/aguaincendio/campaigns/cienega-de-flores/video`,{redirect:"manual"}); assert.equal(cienegaVideo.status,302); assert.equal(cienegaVideo.headers.get("location"),"/aguaincendio/cienega-equal-panel.mp4");
+  const staticVideo=await fetch(`${origin}/aguaincendio/cienega-equal-panel.mp4`); assert.equal(staticVideo.status,200); assert.equal(staticVideo.headers.get("content-type"),"video/mp4"); assert.ok((await staticVideo.arrayBuffer()).byteLength>100_000);
 });
 
 test("usa Lovable como frontend automático y conserva campañas y APIs locales", async (context) => {
