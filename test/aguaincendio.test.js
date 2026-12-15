@@ -176,6 +176,11 @@ test("publica el nuevo sitio de AguaIncendio y conserva las rutas dinámicas", a
   const staticVideo=await fetch(`${origin}/aguaincendio/cienega-equal-panel.mp4`); assert.equal(staticVideo.status,200); assert.equal(staticVideo.headers.get("content-type"),"video/mp4"); assert.ok((await staticVideo.arrayBuffer()).byteLength>100_000);
   const guadalupeVideo=await fetch(`${origin}/api/aguaincendio/campaigns/guadalupe-morena/video`,{redirect:"manual"}); assert.equal(guadalupeVideo.status,302); assert.equal(guadalupeVideo.headers.get("location"),"/aguaincendio/guadalupe-morena.mp4");
   const guadalupeStaticVideo=await fetch(`${origin}/aguaincendio/guadalupe-morena.mp4`); assert.equal(guadalupeStaticVideo.status,200); assert.equal(guadalupeStaticVideo.headers.get("content-type"),"video/mp4"); assert.ok((await guadalupeStaticVideo.arrayBuffer()).byteLength>100_000);
+  await store.upsertCampaign({slug:"guadalupe-morena",cityName:"Guadalupe Morena",folderId:"guadalupe",assetFingerprint:"without-database-video",candidates:[
+    {key:"ana",name:"Ana",fileId:"a",sourceName:"ana.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
+    {key:"beto",name:"Beto",fileId:"b",sourceName:"beto.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
+  ]});
+  const guadalupePage=await fetch(`${origin}/guadalupe-morena`); const guadalupeHtml=await guadalupePage.text(); assert.equal(guadalupePage.status,200); assert.match(guadalupeHtml,/<video src="\/aguaincendio\/guadalupe-morena\.mp4"/); assert.doesNotMatch(guadalupeHtml,/<section class="versus/);
 });
 
 test("usa Lovable como frontend automático y conserva campañas y APIs locales", async (context) => {
