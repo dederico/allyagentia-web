@@ -14,6 +14,13 @@ function shareDescription(campaign, closesAt) {
   return `${names}. Vota antes del ${weekday} ${Number(day)} a las ${hour}:${minute}.`;
 }
 
+export function campaignOgVersion(campaign) {
+  const h1 = campaign.content?.h1 ?? "¿Quién representa mejor a tu comunidad?";
+  const closesAt = campaign.content?.closesAt ?? "";
+  const description = campaign.content?.ogDescription ?? shareDescription(campaign, closesAt);
+  return crypto.createHash("sha256").update(`${campaign.assetFingerprint}:${h1}:${description}`).digest("hex").slice(0, 12);
+}
+
 function shell(title, body, script = "", metadata = null, moduleScript = false) {
   const social = metadata ? `<meta name="description" content="${esc(metadata.description)}"><link rel="canonical" href="${esc(metadata.canonicalUrl)}"><meta property="og:type" content="website"><meta property="og:locale" content="es_MX"><meta property="og:url" content="${esc(metadata.canonicalUrl)}"><meta property="og:title" content="${esc(metadata.ogTitle)}"><meta property="og:description" content="${esc(metadata.ogDescription)}">${metadata.ogImage ? `<meta property="og:image" content="${esc(metadata.ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ""}<meta name="twitter:card" content="${esc(metadata.twitterCard)}"><meta name="twitter:title" content="${esc(metadata.ogTitle)}"><meta name="twitter:description" content="${esc(metadata.ogDescription)}">${metadata.ogImage ? `<meta name="twitter:image" content="${esc(metadata.ogImage)}">` : ""}` : "";
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${social}<link rel="stylesheet" href="/aguaincendio/app.css?v=20261202-4"><link rel="stylesheet" href="/aguaincendio/matchup.css?v=20261202-3"><link rel="stylesheet" href="/aguaincendio/survey-enhancements.css?v=20261203-1"><link rel="stylesheet" href="/aguaincendio/integrity.css?v=20261207-2"></head><body>${body}${script ? `<script${moduleScript ? ' type="module"' : ""} src="${script}" defer></script>` : ""}</body></html>`;
@@ -40,7 +47,7 @@ export function campaignPage(campaign) {
   const canonicalUrl = campaign.content?.canonicalUrl ?? `https://aguaincendio.mx/${campaign.slug}`;
   const socialDescription = campaign.content?.ogDescription ?? shareDescription(campaign, copy.closesAt);
   const phase = campaignPhase(copy);
-  const ogVersion = crypto.createHash("sha256").update(`${campaign.assetFingerprint}:${copy.h1}:${socialDescription}`).digest("hex").slice(0, 12);
+  const ogVersion = campaignOgVersion(campaign);
   const metadata = {
     description: campaign.content?.metaDescription ?? copy.intro,
     canonicalUrl,

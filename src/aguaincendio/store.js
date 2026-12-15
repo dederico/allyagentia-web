@@ -156,7 +156,17 @@ export class AguaPostgresStore {
       await client.query("COMMIT"); return { changed };
     } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
   }
-  async generationAssets(slug) { const campaign = await this.getCampaign(slug); if (!campaign) return null; const result = await this.pool.query("SELECT image_data,mime_type FROM agua_candidates WHERE campaign_slug=$1 ORDER BY display_order", [slug]); const logo = await this.pool.query("SELECT logo_data,logo_mime FROM agua_campaigns WHERE slug=$1", [slug]); return { campaign, references: [...result.rows.map((row) => ({ bytes: row.image_data, mimeType: row.mime_type })), { bytes: logo.rows[0].logo_data, mimeType: logo.rows[0].logo_mime }] }; }
+  async generationAssets(slug) {
+    const result=await this.pool.query(`SELECT a.slug,a.city_name,a.drive_folder_id,a.asset_fingerprint,a.video_status,a.generation_error,a.video_alert_key,(a.video_data IS NOT NULL) has_video,a.logo_data,a.logo_mime,COALESCE(cc.content,'{}'::jsonb) content,
+      c.candidate_key,c.display_name,c.source_file_id,c.source_filename,c.mime_type,c.image_data,c.display_order
+      FROM agua_campaigns a LEFT JOIN agua_campaign_content cc ON cc.campaign_slug=a.slug LEFT JOIN agua_candidates c ON c.campaign_slug=a.slug
+      WHERE a.slug=$1 AND a.status='active' ORDER BY c.display_order`,[slug]);
+    if(!result.rowCount)return null;
+    const first=result.rows[0],rows=result.rows.filter((row)=>row.candidate_key!==null);
+    const candidates=rows.map((row)=>({key:row.candidate_key,name:row.display_name,fileId:row.source_file_id,sourceName:row.source_filename,mimeType:row.mime_type,order:row.display_order,imagePath:`/api/aguaincendio/campaigns/${first.slug}/images/${row.candidate_key}`}));
+    const campaign={slug:first.slug,cityName:first.city_name,folderId:first.drive_folder_id,assetFingerprint:first.asset_fingerprint,videoStatus:first.video_status,generationError:first.generation_error,videoAlertKey:first.video_alert_key,content:first.content||{},hasVideo:first.has_video,videoPath:first.has_video?`/api/aguaincendio/campaigns/${first.slug}/video`:null,candidates};
+    return {campaign,references:[...rows.map((row)=>({bytes:row.image_data,mimeType:row.mime_type})),{bytes:first.logo_data,mimeType:first.logo_mime}]};
+  }
   async setVideoStatus(slug, status, error = null) { await this.pool.query("UPDATE agua_campaigns SET video_status=$2,generation_error=$3,updated_at=NOW() WHERE slug=$1", [slug,status,error]); }
   async setVideo(slug, bytes) { const result=await this.pool.query("UPDATE agua_campaigns SET video_status='ready',video_data=$2,video_mime='video/mp4',generation_error=NULL,updated_at=NOW() WHERE slug=$1 AND status='active'", [slug,bytes]); return result.rowCount===1; }
   async setVideoAlertKey(slug, key) { await this.pool.query("UPDATE agua_campaigns SET video_alert_key=$2,updated_at=NOW() WHERE slug=$1", [slug,key]); }

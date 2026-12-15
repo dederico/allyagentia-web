@@ -53,6 +53,7 @@ if (config.aguaincendio.enabled) {
     notifier
   });
   aguaApp = createAguaApp({ config: aguaConfig, store: aguaStore, robot: aguaRobot });
+  await aguaApp.locals.warmOgImages().catch((error) => console.error("AguaIncendio precarga OG falló", error));
 }
 
 const server = http.createServer((request, response) => {
