@@ -180,7 +180,8 @@ test("publica el nuevo sitio de AguaIncendio y conserva las rutas dinámicas", a
     {key:"ana",name:"Ana",fileId:"a",sourceName:"ana.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
     {key:"beto",name:"Beto",fileId:"b",sourceName:"beto.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
   ]});
-  const guadalupePage=await fetch(`${origin}/guadalupe-morena`); const guadalupeHtml=await guadalupePage.text(); assert.equal(guadalupePage.status,200); assert.match(guadalupeHtml,/<video src="\/aguaincendio\/guadalupe-morena\.mp4"/); assert.doesNotMatch(guadalupeHtml,/<section class="versus/);
+  const guadalupePage=await fetch(`${origin}/guadalupe-morena`); const guadalupeHtml=await guadalupePage.text(); assert.equal(guadalupePage.status,200); assert.match(guadalupeHtml,/<video src="\/aguaincendio\/guadalupe-morena\.mp4"/); assert.match(guadalupeHtml,/matchup\.css\?v=20261215-4/); assert.doesNotMatch(guadalupeHtml,/<section class="versus/);
+  const matchupCss=await (await fetch(`${origin}/aguaincendio/matchup.css?v=20261215-4`)).text(); assert.match(matchupCss,/width: min\(540px, 100%, 40\.5vh\)/); assert.match(matchupCss,/\.video-matchup video[\s\S]*max-height: none/);
 });
 
 test("usa Lovable como frontend automático y conserva campañas y APIs locales", async (context) => {

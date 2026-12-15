@@ -1,7 +1,16 @@
 .video-matchup {
   position: relative;
-  width: min(540px, 100%);
+  width: min(540px, 100%, 40.5vh);
+  aspect-ratio: 9 / 16;
   margin: auto;
+}
+
+.video-matchup video {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  aspect-ratio: 9 / 16;
+  object-fit: contain;
 }
 
 .video-matchup .sound-toggle {
