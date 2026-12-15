@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { campaignPhase } from "./schedule.js";
 
+const OG_RENDER_VERSION = "2";
+
 function esc(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
@@ -18,7 +20,7 @@ export function campaignOgVersion(campaign) {
   const h1 = campaign.content?.h1 ?? "¿Quién representa mejor a tu comunidad?";
   const closesAt = campaign.content?.closesAt ?? "";
   const description = campaign.content?.ogDescription ?? shareDescription(campaign, closesAt);
-  return crypto.createHash("sha256").update(`${campaign.assetFingerprint}:${h1}:${description}`).digest("hex").slice(0, 12);
+  return crypto.createHash("sha256").update(`${OG_RENDER_VERSION}:${campaign.assetFingerprint}:${h1}:${description}`).digest("hex").slice(0, 12);
 }
 
 function shell(title, body, script = "", metadata = null, moduleScript = false) {
