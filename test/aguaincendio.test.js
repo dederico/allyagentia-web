@@ -57,6 +57,9 @@ test("el prompt de Gemini no comparte nombres de personas", () => {
   const prompt=videoPrompt(campaign);
   for(const candidate of campaign.candidates) assert.equal(prompt.includes(candidate.name),false);
   assert.match(prompt,/first 3 reference images/);
+  assert.match(prompt,/exactly the same depth plane, baseline, and camera distance/);
+  assert.match(prompt,/No person may overlap, cover, occlude/);
+  assert.match(prompt,/center adult must not be pushed forward or enlarged/);
   assert.match(prompt,/¡VOTA AQUÍ!/);
   assert.match(prompt,/logo prominently at the beginning/);
   assert.match(prompt,/absolute last shot/);

@@ -164,6 +164,48 @@ test("Kling O3 usa Monterrey como master V2V para dos personas y conserva su aud
   assert.equal(branded.logoBytes.toString(), "exact-logo");
 });
 
+test("Kling O3 mantiene a tres personas en el mismo plano sin superposición", async () => {
+  let request = null;
+  let upload = 0;
+  const falClient = {
+    storage: {
+      async upload() {
+        upload += 1;
+        return `https://fal.storage/person-${upload}.png`;
+      }
+    },
+    async subscribe(model, options) {
+      request = { model, options };
+      return { data: { video: { url: "https://files.example/three-people.mp4" } } };
+    }
+  };
+  const client = new MagiVideoClient({
+    apiKey: "fal-secret",
+    baseUrl: "https://fal.run",
+    model: "fal-ai/kling-video/o3/standard/reference-to-video",
+    falClient,
+    fetchImpl: async () => new Response(Buffer.from("three-people-video")),
+    masterVideoUrls: { 3: "https://aguaincendio.mx/api/aguaincendio/campaigns/gubernatura/video" },
+    brandVideo: async () => Buffer.from("branded-three-people-video")
+  });
+
+  await client.generate({
+    prompt: "prompt de tres personas",
+    references: [
+      { bytes: Buffer.from("one"), mimeType: "image/png" },
+      { bytes: Buffer.from("two"), mimeType: "image/png" },
+      { bytes: Buffer.from("three"), mimeType: "image/png" },
+      { bytes: Buffer.from("logo"), mimeType: "image/png" }
+    ]
+  });
+
+  assert.equal(request.options.input.elements.length, 3);
+  assert.match(request.options.input.prompt, /one straight horizontal row/);
+  assert.match(request.options.input.prompt, /same depth plane, baseline, and camera distance/);
+  assert.match(request.options.input.prompt, /No adult may overlap, cover, occlude/);
+  assert.match(request.options.input.prompt, /center adult must not be pushed forward or enlarged/);
+});
+
 test("usa MAGI-2 ante rechazo explícito de Gemini", async () => {
   let fallbackCalls = 0;
   const client = new FallbackVideoClient({
