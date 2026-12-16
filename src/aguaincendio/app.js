@@ -14,6 +14,7 @@ const SOURCES=new Set(["facebook","instagram","x","tiktok","whatsapp","direct","
 const BALLOT_TOKEN=/^[A-Za-z0-9_-]{43}$/;
 const STATIC_CAMPAIGN_VIDEOS=new Map([
   ["cienega-de-flores","/aguaincendio/cienega-equal-panel.mp4"],
+  ["escobedo","/aguaincendio/escobedo.mp4"],
   ["guadalupe-morena","/aguaincendio/guadalupe-morena.mp4"]
 ]);
 const CAMPAIGN_CANDIDATE_ORDER=new Map([
