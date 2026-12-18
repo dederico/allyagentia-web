@@ -145,6 +145,8 @@ test("agenda campañas y aplica apertura y cierre automáticos", async (context)
   const app=createAguaApp({config,store,robot:{async sync(){return{};}}}); const server=app.listen(0,"127.0.0.1"); context.after(()=>server.close()); await once(server,"listening"); const origin=`http://127.0.0.1:${server.address().port}`; config.publicOrigin=origin;
   const agendaPage=await fetch(`${origin}/agenda_dashboard`); assert.equal(agendaPage.status,200); assert.match(await agendaPage.text(),/Agenda de careos/);
   assert.equal((await fetch(`${origin}/api/aguaincendio/admin/schedule`)).status,401);
+  assert.equal((await fetch(`${origin}/api/aguaincendio/admin/saltillo`,{method:"DELETE",headers:{origin}})).status,401);
+  const agendaScript=await (await fetch(`${origin}/aguaincendio/agenda.js?v=20261218-1`)).text();assert.match(agendaScript,/\["Eliminar", "delete"\]/);assert.match(agendaScript,/escribe exactamente/);
   const login=await fetch(`${origin}/api/aguaincendio/admin/login`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({password})}); assert.equal(login.status,200); const cookie=login.headers.get("set-cookie").split(";")[0];
   const scheduleHeaders={cookie,origin,"content-type":"application/json"};
   const scheduled=await fetch(`${origin}/api/aguaincendio/admin/saltillo/schedule`,{method:"PATCH",headers:scheduleHeaders,body:JSON.stringify({opensAt:"2099-01-01T09:00:00-06:00",closesAt:"2099-01-07T23:59:00-06:00"})}); assert.equal(scheduled.status,200); assert.equal((await scheduled.json()).campaign.phase,"scheduled");
@@ -161,6 +163,14 @@ test("agenda campañas y aplica apertura y cierre automáticos", async (context)
   const closedVote=await fetch(`${origin}/api/aguaincendio/campaigns/saltillo/votes`,{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({candidateKey:"ana"})}); assert.equal(closedVote.status,410);
   assert.deepEqual((await (await fetch(`${origin}/api/aguaincendio/campaigns`)).json()).campaigns,[]);
   const agendaData=await (await fetch(`${origin}/api/aguaincendio/admin/schedule`,{headers:{cookie}})).json(); assert.equal(agendaData.campaigns[0].phase,"closed");
+  const deleted=await fetch(`${origin}/api/aguaincendio/admin/saltillo`,{method:"DELETE",headers:{cookie,origin}});assert.equal(deleted.status,200);assert.deepEqual(await deleted.json(),{ok:true,slug:"saltillo",deleted:true});
+  assert.equal((await fetch(`${origin}/saltillo`)).status,404);assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/saltillo/results`)).status,404);
+  assert.deepEqual((await (await fetch(`${origin}/api/aguaincendio/admin/schedule`,{headers:{cookie}})).json()).campaigns,[]);
+  const syncAttempt=await store.upsertCampaign({slug:"saltillo",cityName:"Saltillo",folderId:"city",assetFingerprint:"schedule-new",candidates:[
+    {key:"ana",name:"Ana",fileId:"a",sourceName:"ana.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
+    {key:"beto",name:"Beto",fileId:"b",sourceName:"beto.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
+  ]});assert.deepEqual(syncAttempt,{changed:false,deleted:true});assert.equal((await fetch(`${origin}/saltillo`)).status,404);
+  assert.equal((await fetch(`${origin}/api/aguaincendio/admin/saltillo`,{method:"DELETE",headers:{cookie,origin}})).status,404);
 });
 
 test("publica el nuevo sitio de AguaIncendio y conserva las rutas dinámicas", async (context) => {
@@ -172,19 +182,26 @@ test("publica el nuevo sitio de AguaIncendio y conserva las rutas dinámicas", a
   const blog=await fetch(`${origin}/blog`,{redirect:"manual"}); assert.equal(blog.status,302); assert.equal(blog.headers.get("location"),"/analisis");
   const oldSlug=await fetch(`${origin}/gobernatura?src=whatsapp`,{redirect:"manual"}); assert.equal(oldSlug.status,308); assert.equal(oldSlug.headers.get("location"),"/gubernatura?src=whatsapp");
   const booking=await fetch(`${origin}/ola/services/hablemos-de-lo-que-necesitas`,{redirect:"manual"}); assert.equal(booking.status,302); assert.equal(booking.headers.get("location"),"/contacto");
+  const staticCandidates=[
+    {key:"persona-uno",name:"Persona Uno",fileId:"a",sourceName:"uno.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
+    {key:"persona-dos",name:"Persona Dos",fileId:"b",sourceName:"dos.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
+  ];
+  await store.upsertCampaign({slug:"cienega-de-flores",cityName:"Ciénega de Flores",folderId:"cienega",assetFingerprint:"static-cienega",candidates:staticCandidates});
+  await store.upsertCampaign({slug:"escobedo",cityName:"Escobedo",folderId:"escobedo",assetFingerprint:"static-escobedo",candidates:staticCandidates});
+  await store.upsertCampaign({slug:"guadalupe-morena",cityName:"Guadalupe Morena",folderId:"guadalupe",assetFingerprint:"without-database-video",candidates:[
+    {key:"adriana-quiroz",name:"Adriana Quiroz",fileId:"a",sourceName:"adriana.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
+    {key:"arturo-benavides",name:"Arturo Benavides",fileId:"b",sourceName:"arturo.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
+  ]});
   const cienegaVideo=await fetch(`${origin}/api/aguaincendio/campaigns/cienega-de-flores/video`,{redirect:"manual"}); assert.equal(cienegaVideo.status,302); assert.equal(cienegaVideo.headers.get("location"),"/aguaincendio/cienega-equal-panel.mp4");
   const staticVideo=await fetch(`${origin}/aguaincendio/cienega-equal-panel.mp4`); assert.equal(staticVideo.status,200); assert.equal(staticVideo.headers.get("content-type"),"video/mp4"); assert.ok((await staticVideo.arrayBuffer()).byteLength>100_000);
   const escobedoVideo=await fetch(`${origin}/api/aguaincendio/campaigns/escobedo/video`,{redirect:"manual"}); assert.equal(escobedoVideo.status,302); assert.equal(escobedoVideo.headers.get("location"),"/aguaincendio/escobedo.mp4");
   const escobedoStaticVideo=await fetch(`${origin}/aguaincendio/escobedo.mp4`); assert.equal(escobedoStaticVideo.status,200); assert.equal(escobedoStaticVideo.headers.get("content-type"),"video/mp4"); assert.ok((await escobedoStaticVideo.arrayBuffer()).byteLength>100_000);
   const guadalupeVideo=await fetch(`${origin}/api/aguaincendio/campaigns/guadalupe-morena/video`,{redirect:"manual"}); assert.equal(guadalupeVideo.status,302); assert.equal(guadalupeVideo.headers.get("location"),"/aguaincendio/guadalupe-morena.mp4");
   const guadalupeStaticVideo=await fetch(`${origin}/aguaincendio/guadalupe-morena.mp4`); assert.equal(guadalupeStaticVideo.status,200); assert.equal(guadalupeStaticVideo.headers.get("content-type"),"video/mp4"); assert.ok((await guadalupeStaticVideo.arrayBuffer()).byteLength>100_000);
-  await store.upsertCampaign({slug:"guadalupe-morena",cityName:"Guadalupe Morena",folderId:"guadalupe",assetFingerprint:"without-database-video",candidates:[
-    {key:"adriana-quiroz",name:"Adriana Quiroz",fileId:"a",sourceName:"adriana.jpg",mimeType:"image/jpeg",imageData:Buffer.from("a"),order:0},
-    {key:"arturo-benavides",name:"Arturo Benavides",fileId:"b",sourceName:"arturo.jpg",mimeType:"image/jpeg",imageData:Buffer.from("b"),order:1}
-  ]});
   const guadalupePage=await fetch(`${origin}/guadalupe-morena`); const guadalupeHtml=await guadalupePage.text(); assert.equal(guadalupePage.status,200); assert.match(guadalupeHtml,/<video src="\/aguaincendio\/guadalupe-morena\.mp4"/); assert.match(guadalupeHtml,/matchup\.css\?v=20261215-4/); assert.doesNotMatch(guadalupeHtml,/<section class="versus/);
   assert.ok(guadalupeHtml.indexOf('data-key="arturo-benavides"')<guadalupeHtml.indexOf('data-key="adriana-quiroz"'));
   const matchupCss=await (await fetch(`${origin}/aguaincendio/matchup.css?v=20261215-4`)).text(); assert.match(matchupCss,/width: min\(540px, 100%, 40\.5vh\)/); assert.match(matchupCss,/\.video-matchup video[\s\S]*max-height: none/);
+  await store.deleteCampaign("guadalupe-morena");assert.equal((await fetch(`${origin}/api/aguaincendio/campaigns/guadalupe-morena/video`,{redirect:"manual"})).status,404);assert.equal((await fetch(`${origin}/aguaincendio/guadalupe-morena.mp4`)).status,404);
 });
 
 test("usa Lovable como frontend automático y conserva campañas y APIs locales", async (context) => {
@@ -198,6 +215,7 @@ test("usa Lovable como frontend automático y conserva campañas y APIs locales"
   const app=createAguaApp({config,store,robot:{async sync(){return{};}},siteFetch}); const server=app.listen(0,"127.0.0.1"); context.after(()=>server.close()); await once(server,"listening"); const origin=`http://127.0.0.1:${server.address().port}`;
   const home=await fetch(`${origin}/`); assert.equal(home.status,200); const homeHtml=await home.text(); assert.match(homeHtml,/Último diseño de Lovable/); assert.doesNotMatch(homeHtml,/termometro-politico-nuevo-leon\.lovable\.app/); assert.match(homeHtml,/https:\/\/aguaincendio\.mx/);
   const campaign=await fetch(`${origin}/santiago`); assert.equal(campaign.status,200); assert.match(await campaign.text(),/Santiago/);
+  await store.deleteCampaign("santiago");const deletedCampaign=await fetch(`${origin}/santiago`);assert.equal(deletedCampaign.status,404);assert.match(await deletedCampaign.text(),/Campaña no disponible/);
   const health=await fetch(`${origin}/health`); assert.equal(health.status,200); assert.equal((await health.json()).product,"aguaincendio");
   assert.deepEqual(calls,[`${lovableOrigin}/`]);
 });

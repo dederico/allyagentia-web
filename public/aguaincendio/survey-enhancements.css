@@ -49,6 +49,8 @@ header a:hover, footer a:hover { text-decoration: underline; }
 .agenda-actions button { padding: 11px 15px; }
 .agenda-actions button:first-child { background: var(--red); }
 .agenda-actions button:last-child { border: 1px solid #3b4558; background: transparent; }
+.agenda-actions .agenda-delete { margin-left: auto; border: 1px solid #ff6258; background: #3f1516; color: #ffd8d4; }
+.agenda-actions .agenda-delete:hover { background: #641d1e; }
 .message.error { color: #ff8880; }
 
 @media (max-width: 650px) {
@@ -63,4 +65,5 @@ header a:hover, footer a:hover { text-decoration: underline; }
   .agenda-fields { grid-template-columns: 1fr; }
   .agenda-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .agenda-actions button { width: 100%; }
+  .agenda-actions .agenda-delete { margin-left: 0; grid-column: 1 / -1; }
 }

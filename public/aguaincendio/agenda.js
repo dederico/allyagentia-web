@@ -45,6 +45,20 @@ async function updateSchedule(slug, patch) {
   await loadAgenda();
 }
 
+async function deleteCampaign(campaign) {
+  const confirmation = window.prompt(
+    `Esta acción retirará /${campaign.slug} y sus APIs públicas. Para confirmar, escribe exactamente: ${campaign.slug}`
+  );
+  if (confirmation === null) return;
+  if (confirmation.trim() !== campaign.slug) throw new Error("No se eliminó: la confirmación no coincide con la URL.");
+  setMessage(`Eliminando ${campaign.cityName}…`);
+  const response = await fetch(`/api/aguaincendio/admin/${encodeURIComponent(campaign.slug)}`, { method: "DELETE" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "No se pudo eliminar la campaña.");
+  await loadAgenda();
+  setMessage(`${campaign.cityName} fue eliminada. /${campaign.slug} ya no está disponible.`);
+}
+
 function campaignCard(campaign) {
   const card = document.createElement("article");
   card.className = "agenda-card";
@@ -86,13 +100,15 @@ function campaignCard(campaign) {
     ["Guardar", "save"],
     ["Abrir ahora", "open"],
     ["Cerrar ahora", "close"],
-    ["Quitar horario", "clear"]
+    ["Quitar horario", "clear"],
+    ["Eliminar", "delete"]
   ];
   for (const [text, action] of buttons) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.action = action;
     button.textContent = text;
+    if (action === "delete") button.className = "agenda-delete";
     actions.append(button);
   }
   card.append(heading, fields, actions);
@@ -104,6 +120,7 @@ function campaignCard(campaign) {
       if (action === "open") await updateSchedule(campaign.slug, { opensAt: null, closesAt: campaign.phase === "closed" ? null : campaign.closesAt });
       if (action === "close") await updateSchedule(campaign.slug, { opensAt: null, closesAt: monterreyNow() });
       if (action === "clear") await updateSchedule(campaign.slug, { opensAt: null, closesAt: null });
+      if (action === "delete") await deleteCampaign(campaign);
     } catch (error) {
       setMessage(error.message, true);
     }

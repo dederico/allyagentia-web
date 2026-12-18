@@ -36,7 +36,9 @@ async function belongsToLocalApp(request, store) {
   const pathname = request.path;
   if (LOCAL_PATHS.has(pathname) || localPrefix(pathname) || pathname.startsWith("/gobernatura")) return true;
   const slug = campaignSlug(pathname);
-  return slug ? Boolean(await store.getCampaign(slugify(slug))) : false;
+  if (!slug) return false;
+  const normalized = slugify(slug);
+  return Boolean(await store.getCampaign(normalized)) || await store.isCampaignDeleted(normalized);
 }
 
 function forwardedHeaders(request, sourceOrigin, publicOrigin) {
